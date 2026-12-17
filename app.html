@@ -200,8 +200,23 @@ const rateOf=m=>CFG.cb*(1+m);
 const plusPrice=()=>S.plusTerm==='y'?CFG.plusYear:CFG.plusUsd,plusTermTxt=()=>S.plusTerm==='y'?'на год':'на 1 месяц';
 const curM=()=>S.plus||S.plusAdd?CFG.mPlus:CFG.mBase, curU=()=>S.plus||S.plusAdd?CFG.uPlus:CFG.uBase;
 const wasNow=(a,b)=>`<span style="white-space:nowrap">${a} → <b style="color:var(--ok)">${b}</b></span>`;
-let GIFT_SRC='img/gift.png'; /* маленькие иконки — всегда эталонная картинка подарка */
-const giftImg=()=>GIFT_SRC?`<img class="gift" src="${GIFT_SRC}" alt="">`:'<span class="gift"></span>';
+let GIFT_SRC='img/gift.png'; /* маленькие иконки — эталонная картинка подарка */
+/* ПЕРЕКРАСКА ИКОНОК ПОД БРЕНД: подарок и 3D-иконки баннеров нарисованы фиолетовыми.
+   Если BRAND.gift другой — один раз при запуске перекрашиваем всё фиолетовое в цвет бренда; переливы (лента, кнопки) не трогаем. */
+const TINT={},TINT_LIST=['img/gift.png','img/p_plus.png','img/p_steam.png','img/p_esim.png','img/p_invite.png'];
+const needTint=()=>!['#6D4AFF','#5B3CF0'].includes(BRAND.gift.toUpperCase());
+const tintSrc=src=>needTint()&&TINT[src]||src;
+function _hsv(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h/=6;if(h<0)h+=1}return[h,mx?d/mx:0,mx]}
+function _rgb(h,s,v){const f=h*6,i=Math.floor(f),q=f-i,P=v*(1-s),Q=v*(1-s*q),T=v*(1-s*(1-q));return[[v,T,P],[Q,v,P],[P,v,T],[P,Q,v],[T,P,v],[v,P,Q]][i%6]}
+function tintImage(src,hex){return new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);
+ const D=x.getImageData(0,0,c.width,c.height),p=D.data,n=parseInt(hex.slice(1),16),T=_hsv((n>>16&255)/255,(n>>8&255)/255,(n&255)/255),B=_hsv(91/255,60/255,240/255);
+ const ds=T[1]/B[1],dv=Math.min(1.25,T[2]/B[2]);
+ for(let i=0;i<p.length;i+=4){if(p[i+3]<8)continue;let [h,sa,v]=_hsv(p[i]/255,p[i+1]/255,p[i+2]/255);const w=sa<.22?0:Math.max(0,1-Math.max(0,Math.abs(h-.71)-.1)/.05);if(w<.02)continue;
+  const nh=(h+T[0]-B[0]+1)%1,[r,g,b]=_rgb(nh,Math.min(1,sa*ds),Math.min(1,v*dv));p[i]=p[i]*(1-w)+r*255*w;p[i+1]=p[i+1]*(1-w)+g*255*w;p[i+2]=p[i+2]*(1-w)+b*255*w}
+ x.putImageData(D,0,0);res(c.toDataURL('image/png'))};im.onerror=()=>res(src);im.src=src})}
+async function buildTints(){if(!needTint())return;for(const s of TINT_LIST)TINT[s]=await tintImage(s,BRAND.gift);GIFT_SRC=TINT['img/gift.png'];document.querySelectorAll('img[data-tint]').forEach(i=>{i.src=tintSrc(i.dataset.tint)})}
+addEventListener('load',()=>buildTints());
+const giftImg=()=>`<img class="gift" src="${tintSrc('img/gift.png')}" data-tint="img/gift.png" alt="">`;
 /* иконка подарка рисуется один раз из той же 3D-модели в цвете бренда */
 addEventListener('message',e=>{if(e.data&&e.data.giftIcon){GIFT_SRC=e.data.giftIcon;document.querySelectorAll('.gift').forEach(el=>{if(el.tagName==='IMG')el.src=GIFT_SRC;else el.outerHTML=giftImg()});const f=document.getElementById('giftGen');if(f)f.remove()}});
 const plusRub=()=>CFG.plusUsd*CFG.cb;
@@ -301,11 +316,11 @@ const emptyCard=()=>`<div class="col" style="align-items:center;gap:18px;padding
 
 /* ---------- баннеры-карусель на главной: добавить баннер = одна строка ---------- */
 const PROMO=()=>[
- {img:'p_plus',t:BRAND.name.split(' ')[0]+' Plus',s:'Курс '+dec(rateOf(CFG.mBase))+' → '+dec(rateOf(CFG.mPlus))+' ₽ · USDT '+pctT(CFG.uPlus),cta:'Подробнее',bg:'linear-gradient(120deg,#3B2A8F 0%,#1D1640 70%)',on:"go('plus')",plus:1},
+ {img:'p_plus',t:BRAND.name.split(' ')[0]+' Plus',s:'Курс '+dec(rateOf(CFG.mBase))+' → '+dec(rateOf(CFG.mPlus))+' ₽ · USDT '+pctT(CFG.uPlus),cta:'Подробнее',bg:`linear-gradient(120deg,${mix(A,'#0E0F13',.45)} 0%,${mix(A,'#0E0F13',.82)} 70%)`,on:"go('plus')",plus:1},
  {img:'p_steam',t:'Пополнение Steam',s:'Деньги на аккаунте за 1–5 минут. С Plus комиссия −50%',cta:'Пополнить',bg:'linear-gradient(120deg,#16314F 0%,#121A28 70%)',on:"go('steam')"},
  {img:'p_esim',t:'eSIM для поездок',s:'Интернет в 150+ странах без смены сим-карты',cta:'Выбрать',bg:'linear-gradient(120deg,#123F36 0%,#111B19 70%)',on:"go('esim')"},
  {img:'p_invite',t:'Пригласи друга',s:'5 друзей с пополнением — Plus на 3 месяца',cta:'Пригласить',bg:'linear-gradient(120deg,#4A1E45 0%,#1C1220 70%)',on:"go('profile')"}];
-const promo=()=>{const P=PROMO();return `<div class="col" style="gap:10px"><div id="promo" class="promo" onscroll="promoDots()">${P.map((b,k)=>`<button class="pb ${b.plus?'pring':''}" style="background:${b.bg}" onclick="${b.on}"><img src="img/${b.img}.png" alt=""><span class="col" style="gap:4px;max-width:62%;position:relative"><span class="u" style="font-weight:600;font-size:17px;line-height:1.15">${b.t}</span><span style="font-size:12px;color:rgba(255,255,255,.72);line-height:1.35">${b.s}</span></span><span class="go">${b.cta}${sv(I.right,12,3)}</span></button>`).join('')}</div><div class="pdots">${P.map((_,k)=>`<i class="${k===(S.promoI||0)?'on':''}"></i>`).join('')}</div></div>`};
+const promo=()=>{const P=PROMO();return `<div class="col" style="gap:10px"><div id="promo" class="promo" onscroll="promoDots()">${P.map((b,k)=>`<button class="pb ${b.plus?'pring':''}" style="background:${b.bg}" onclick="${b.on}"><img src="${tintSrc('img/'+b.img+'.png')}" data-tint="img/${b.img}.png" alt=""><span class="col" style="gap:4px;max-width:62%;position:relative"><span class="u" style="font-weight:600;font-size:17px;line-height:1.15">${b.t}</span><span style="font-size:12px;color:rgba(255,255,255,.72);line-height:1.35">${b.s}</span></span><span class="go">${b.cta}${sv(I.right,12,3)}</span></button>`).join('')}</div><div class="pdots">${P.map((_,k)=>`<i class="${k===(S.promoI||0)?'on':''}"></i>`).join('')}</div></div>`};
 function promoDots(){const el=document.getElementById('promo');if(!el)return;const k=Math.round(el.scrollLeft/(el.firstElementChild.offsetWidth+10));if(k!==S.promoI){S.promoI=k}document.querySelectorAll('.pdots i').forEach((d,i)=>d.classList.toggle('on',i===k))}
 let promoT=0,promoHold=0;
 function bindPromo(){const el=document.getElementById('promo');if(!el)return;const w=()=>el.firstElementChild.offsetWidth+10;el.scrollLeft=(S.promoI||0)*w();
@@ -639,9 +654,7 @@ V.catalog=()=>{
  return `<span class="h1" style="font-size:24px">Сервисы</span>
  <div style="position:relative"><span style="position:absolute;left:16px;top:15px;color:var(--mu)">${sv(I.search,18,2)}</span><input type="search" aria-label="Поиск сервиса" placeholder="Steam, Spotify, eSIM…" style="width:100%;height:48px;padding:0 16px 0 44px;border-radius:15px;border:1px solid var(--line);background:var(--s1);color:var(--tx);font-size:15px;outline:none" oninput="filterSvc(this.value)"></div>
  <div class="hs">${['Все','Игры','Подписки','AI','Приложения','Поездки','Подарки'].map(n=>`<button class="pill ${n===S.cat?'on':''}" onclick="hap();set({cat:'${n}'})">${n}</button>`).join('')}</div>
- ${S.cat==='Все'?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-  <button onclick="go('steam')" style="height:128px;border-radius:20px;background:#172435;padding:14px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;text-align:left"><span style="font-size:12px;font-weight:800;color:#9CC2FF;letter-spacing:.5px">ПОПУЛЯРНОЕ</span><span class="col" style="gap:2px"><span class="u" style="font-weight:600;font-size:18px">Steam</span><span style="font-size:12px;color:#B6C3D6">Пополнение по логину</span></span><span style="position:absolute;right:-10px;top:-8px;transform:rotate(14deg);filter:drop-shadow(0 8px 18px rgba(0,0,0,.45));opacity:.95">${ico('St','Steam','games',70)}</span></button>
-  <button onclick="go('esim')" style="height:128px;border-radius:20px;background:#13291F;padding:14px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;text-align:left"><span style="font-size:12px;font-weight:800;color:#7BE3B5;letter-spacing:.5px">В ПОЕЗДКУ</span><span class="col" style="gap:2px"><span class="u" style="font-weight:600;font-size:18px">eSIM</span><span style="font-size:12px;color:#B3D2C3">150+ стран</span></span><span style="position:absolute;right:-10px;top:-8px;transform:rotate(-12deg);filter:drop-shadow(0 8px 18px rgba(0,0,0,.45));opacity:.95">${ico('eS','eSIM','travel',70)}</span></button></div>`:''}
+ ${S.cat==='Все'?promo():''}
  <span class="h2">${S.cat==='Все'?'Все сервисы':S.cat}</span>
  <div id="svcGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${items.map(s=>`<button data-name="${s[1].toLowerCase()}" class="col" style="position:relative;gap:10px;padding:12px;border-radius:18px;background:var(--s1);text-align:left" onclick="${open(s)}">${s[5]?'':'<span class="soon">скоро</span>'}${ico(s[0],s[1],s[4],44)}<span class="col" style="gap:2px;min-width:0;width:100%"><span style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s[1]}</span><span class="mu" style="font-size:11px">${s[2]}</span></span></button>`).join('')}</div>
  <div class="row" style="gap:12px;padding:14px;border-radius:18px;border:1.5px dashed #34363F"><span style="font-size:14px;color:#C9CBD3;flex:1">Не нашли нужный сервис?</span><button style="font-size:14px;font-weight:800;color:var(--soft)" onclick="toast('Спасибо, передадим команде')">Предложить</button></div>`;
