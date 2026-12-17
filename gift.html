@@ -41,7 +41,7 @@ const rim=new THREE.DirectionalLight(0xB3A4FF,1.2);rim.position.set(-4,3,-3);sce
 scene.add(new THREE.AmbientLight(0xffffff,0.25));
 
 /* ---------- материалы ---------- */
-const boxMat=new THREE.MeshPhysicalMaterial({roughness:.38,metalness:0,clearcoat:.8,clearcoatRoughness:.14});
+const boxMat=new THREE.MeshPhysicalMaterial({roughness:.24,metalness:0,clearcoat:1,clearcoatRoughness:.08});
 const innerMat=new THREE.MeshPhysicalMaterial({roughness:.6,side:THREE.BackSide});
 const lidMat=boxMat.clone();
 const uT={value:0};
@@ -63,7 +63,7 @@ function setAccent(hex){ACCENT=hex;const c=new THREE.Color(hex);
  cardTex&&drawCard()}
 
 /* ---------- коробка ---------- */
-const W=2,H=1.45,T=.07,R=.16;
+const W=2,H=1.45,T=.07,R=.22;
 function rr(w,d,r){const s=new THREE.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
 const gift=new THREE.Group();scene.add(gift);
 const baseG=new THREE.Group();gift.add(baseG);
@@ -113,6 +113,8 @@ const glowTex=new THREE.CanvasTexture(gc);
 function drawGlow(){const x=gc.getContext('2d');x.clearRect(0,0,256,256);const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.25,shade(ACCENT,.3)+'aa');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,256,256);glowTex.needsUpdate=true}
 const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));glow.scale.set(EMBED?3:4.2,EMBED?3:4.2,1);scene.add(glow);
 setAccent(ACCENT);drawGlow();
+const CONF=[];{const g=new RoundedBoxGeometry(.16,.04,.09,2,.015);for(let i=0;i<46;i++){const m=new THREE.Mesh(g,ribbonMat);const r=k=>Math.abs(Math.sin(i*12.9898+k)*43758.5453)%1;
+ m.userData={a:r(1)*Math.PI*2,sp:1.6+r(2)*2.2,up:3.2+r(3)*2.6,rx:(r(4)-.5)*14,ry:(r(5)-.5)*14,d:r(6)*.25,s:.7+r(7)*.8};m.visible=false;gift.add(m);CONF.push(m)}}
 
 /* ---------- анимация ---------- */
 const ease=t=>t<0?0:t>1?1:t,eo=t=>1-Math.pow(1-ease(t),3),eio=t=>{t=ease(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2},back=t=>{t=ease(t);const c=1.7;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
@@ -129,9 +131,9 @@ function pose(t){
  baseG.scale.set(1+squash,1-squash,1+squash);
  // крышка
  const lt=o<0?0:eo((o-.35)/.7);
- lid.position.set(-.5*lt,LID_Y*(1-squash)+1.5*lt,-1.4*lt);
+ lid.position.set(-.3*lt,LID_Y*(1-squash)+.55*lt,-2.8*lt);
  lid.rotation.set(-.9*lt,.3*lt,.35*lt);
- const fade=o<0?1:1-ease((o-.75)/.5);lidMat.opacity=fade;lidMat.transparent=fade<1;lid.visible=fade>0.01;
+ const fade=o<0?1:1-ease((o-.6)/.45);lidMat.opacity=fade;lidMat.transparent=fade<1;lid.visible=fade>0.01;
  lidRib.opacity=fade;lidRib.transparent=fade<1;
  // карта
  const ct=o<0?0:back((o-.6)/1.2),ft=o<0?0:eio((o-.9)/1.1);
@@ -140,6 +142,7 @@ function pose(t){
  card.visible=!ICON;
  const gp=new THREE.Vector3();card.getWorldPosition(gp);glow.position.copy(gp).add(new THREE.Vector3(0,0,-.6));
  glow.material.opacity=o<0?0:ease((o-.7)/.6)*.75;
+ CONF.forEach(m=>{const u=m.userData,tt=o-.42-u.d;if(o<0||tt<0||tt>2.6){m.visible=false;return}m.visible=true;m.position.set(Math.cos(u.a)*u.sp*tt,H+.3+u.up*tt-4.6*tt*tt,Math.sin(u.a)*u.sp*tt);m.rotation.set(u.rx*tt,u.ry*tt,0);const k=u.s*Math.max(0,1-tt/2.6);m.scale.set(k,k,k)});
  hint.style.opacity=o<0?1:(o>2.6?1:0);hint.textContent=o<0?'Нажмите на подарок':'Нажмите, чтобы закрыть';
  if(AUTO&&fixedT===null){if(o<0&&t%7>1.5&&opened<0)opened=t;if(o>5)opened=-1}
 }
