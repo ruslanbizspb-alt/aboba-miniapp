@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Aboba Card</title>
+<title>OctPay Card</title>
+<link rel="icon" href="img/brand/octpay.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@600;700;800&family=JetBrains+Mono:wght@700&display=swap">
@@ -171,13 +172,16 @@ const P = new URLSearchParams(location.search);
 
 /* ---------- бренд: один акцент + название + знак ---------- */
 function mix(hex,to,t){const a=parseInt(hex.slice(1),16),b=parseInt(to.slice(1),16);const c=s=>Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t);return '#'+[16,8,0].map(s=>c(s).toString(16).padStart(2,'0')).join('')}
-const BRAND={name:P.get('name')||'Aboba Card',mark:(P.get('mark')||'A').slice(0,2),accent:'#'+(P.get('accent')||'6D4AFF').replace('#','')};
+const BRAND={name:P.get('name')||'OctPay Card',logo:P.get('logo')!==null?P.get('logo'):(P.get('name')?'':'octpay'),mark:(P.get('mark')||'O').slice(0,2),accent:'#'+(P.get('accent')||'6D4AFF').replace('#','')};
 /* ПОДАРОК: цвет коробки и карты в ней. По умолчанию = цвет кнопок бренда. Для бренда меняется одной строкой (или ?gift=HEX в ссылке): */
 BRAND.gift=P.get('gift')?'#'+P.get('gift').replace('#',''):BRAND.accent;
 (()=>{const r=document.documentElement.style,a=BRAND.accent;r.setProperty('--accent',a);r.setProperty('--soft',mix(a,'#FFFFFF',.45));r.setProperty('--abg',a+'29');r.setProperty('--card',mix(a,'#0E0F13',.2));document.title=BRAND.name})();
 /* Заставка: видео, отрендеренное под бренд (tools/intro/render.py). Для бренда без своего видео — статичная карта. */
 const INTRO_VIDEO=(!P.get('accent')&&!P.get('name')&&!P.get('mark'))?'intro.mp4':(P.get('intro')||'');
-const A=BRAND.accent, SOFT=mix(A,'#FFFFFF',.45), CARD=mix(A,'#0E0F13',.2), M=BRAND.mark;
+const A=BRAND.accent, SOFT=mix(A,'#FFFFFF',.45), CARD=mix(A,'#0E0F13',.2), M=BRAND.mark, CARDBG=BRAND.logo==='octpay'?'radial-gradient(130% 120% at 12% 8%,#7B5CFF 0%,#3A2799 100%)':CARD;
+const LOGO_P='<path d="M78 44V40Q78 27 64 27H39Q24 27 24 42V59Q24 73 39 73H63Q78 73 78 59V57" fill="none" stroke="#fff" stroke-width="8"/><path d="M52 50H83" stroke="#68D9FF" stroke-width="6"/>';
+const logoTile=(w,r)=>`<span style="width:${w}px;height:${w}px;border-radius:${r}px;overflow:hidden;flex-shrink:0;display:block;box-shadow:0 2px 8px rgba(0,0,0,.25)"><svg viewBox="0 0 100 100" width="${w}" height="${w}" style="display:block"><defs><radialGradient id="lgr" cx=".3" cy=".25" r=".9"><stop offset="0" stop-color="#7B5CFF"/><stop offset="1" stop-color="#2B1C7A"/></radialGradient></defs><rect width="100" height="100" fill="url(#lgr)"/><g transform="translate(50 50) scale(.95) translate(-51.5 -50)">${LOGO_P}</g></svg></span>`;
+const wmMark=()=>BRAND.logo?`<svg viewBox="20 22 68 56" style="display:block;width:.74em;height:.62em;margin-bottom:.36em" fill="none" stroke="currentColor"><path d="M78 44V40Q78 27 64 27H39Q24 27 24 42V59Q24 73 39 73H63Q78 73 78 59V57" stroke-width="8"/><path d="M52 50H83" stroke-width="6"/></svg>`:M[0];
 
 /* ---------- Telegram ---------- */
 const user=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{first_name:'Гость',username:'guest',id:0};
@@ -262,11 +266,11 @@ const txRow=(t,onclick)=>`<button class="tx" onclick="${onclick||''}"><span clas
 
 /* ---------- данные ---------- */
 const CARDS=[
- {n:'Digital •• 4417',short:'Digital',tag:'DIGITAL',bal:'$84.20',usd:84.2,last:'4417',bg:CARD,fg:'#fff',logoBg:'#fff',logoFg:A,spent:'$46.10',pct:38,
+ {n:'Digital •• 4417',short:'Digital',tag:'DIGITAL',bal:'$84.20',usd:84.2,last:'4417',bg:CARDBG,fg:'#fff',logoBg:'#fff',logoFg:A,spent:'$46.10',pct:38,
   tx:[{m:'AI',n:'ChatGPT Plus',s:'Сегодня, 14:02',a:'−$20.00'},{m:'!',n:'Midjourney',s:'Отказ: не хватило средств',a:'$30.00',bad:1},{m:'Cf',n:'Кофейня, Тбилиси',s:'Apple Pay · вчера',a:'−$6.40'},{m:'+',n:'Пополнение карты',s:'СБП · 12 дек',a:'+$100.00',r:'topup'},{m:M,n:'Выпуск карты',s:'Бесплатно · 1 дек',a:'$0',r:'issue'}]},
  {n:'Physical',short:'Physical',tag:'PHYSICAL',bal:'$0.00',usd:0,last:'',bg:'linear-gradient(135deg,#DADDE3 0%,#A9AEB8 45%,#E7E9ED 70%,#9EA3AD 100%)',fg:'#16171B',logoBg:'#16171B',logoFg:'#fff',spent:'$0.00',pct:0,tx:[],soon:1}];
 const STORE=[
- {n:'Digital',tag:'DIGITAL',title:'Digital Card',sub:'Одна карта для всего: подписки, сервисы и Apple Pay',bg:CARD,fg:'#fff',wm:'rgba(255,255,255,.08)',logoBg:'#fff',logoFg:A,sheen:.16,nfc:1,glow:A+'66',
+ {n:'Digital',tag:'DIGITAL',title:'Digital Card',sub:'Одна карта для всего: подписки, сервисы и Apple Pay',bg:CARDBG,fg:'#fff',wm:'rgba(255,255,255,.08)',logoBg:'#fff',logoFg:A,sheen:.16,nfc:1,glow:A+'66',
   feats:['Оплата в популярных сервисах: ChatGPT, Netflix, Spotify, Steam, App Store','Apple Pay и Google Pay — платите телефоном в магазинах','Выпуск за 2 минуты прямо в Telegram, без документов','Коды 3-D Secure и уведомления — в бот']},
  {n:'Physical',tag:'PHYSICAL',title:'Physical Card',sub:'Пластик с доставкой, банкоматы и терминалы',bg:'linear-gradient(135deg,#DADDE3 0%,#A9AEB8 45%,#E7E9ED 70%,#9EA3AD 100%)',fg:'#16171B',wm:'rgba(0,0,0,.07)',logoBg:'#16171B',logoFg:'#fff',sheen:.55,nfc:1,glow:'rgba(220,224,232,.25)',soon:1,
   feats:['Пластиковая карта с доставкой','Оплата в магазинах и снятие наличных','Привязка к тому же балансу']}];
@@ -311,9 +315,9 @@ const wallets=(pos)=>`<span class="row" aria-label="Работает с Apple Pa
 const emptyCard=()=>`<div class="col" style="align-items:center;gap:18px;padding:6px 0 4px">
  <button onclick="go('store')" aria-label="Выпустить карту" class="floaty" style="display:block;width:100%;max-width:340px">
   <div class="cardf" style="width:100%;aspect-ratio:1.586;border-radius:24px;background:linear-gradient(140deg,${mix(A,'#FFFFFF',.12)} 0%,${A} 45%,${mix(A,'#0E0F13',.35)} 100%);box-shadow:0 30px 60px ${A}55,inset 0 1px 0 rgba(255,255,255,.25);text-align:left">
-   <div class="wm" style="right:-24px;bottom:-70px;font-size:250px;color:rgba(255,255,255,.1)">${M[0]}</div>
+   <div class="wm" style="right:-24px;bottom:-70px;font-size:250px;color:rgba(255,255,255,.1)">${wmMark()}</div>
    <div class="shim" style="position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.07) 30%,rgba(255,255,255,.22) 50%,rgba(255,255,255,.07) 70%,rgba(255,255,255,0) 100%)"></div>
-   <div class="row" style="position:absolute;left:20px;top:20px;gap:8px"><div class="u" style="width:30px;height:30px;border-radius:9px;background:#fff;color:${A};font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:15px">${BRAND.name}</span></div>
+   <div class="row" style="position:absolute;left:20px;top:20px;gap:8px">${BRAND.logo?logoTile(30,9):`<div class="u" style="width:30px;height:30px;border-radius:9px;background:#fff;color:${A};font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center">${M}</div>`}<span style="font-weight:800;font-size:15px">${BRAND.name}</span></div>
    <div class="chipg" style="left:20px;top:44%;width:38px;height:28px"></div>
    ${wallets('right:16px;top:18px')}
    <div class="row" style="position:absolute;left:20px;right:20px;bottom:18px;justify-content:space-between"><span class="col" style="gap:2px"><span class="u" style="font-weight:600;font-size:18px">Выпустить карту</span><span style="font-size:12px;font-weight:700;opacity:.85">Бесплатно при пополнении от $${CFG.minUsd}</span></span><span style="width:36px;height:36px;border-radius:18px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center">${sv(I.plus,18,2.4)}</span></div>
@@ -468,7 +472,7 @@ function paySheet(){
  return `<div class="sheetWrap"><div class="sheetBg" onclick="set({pay:null})"></div><div class="sheet"><div class="shead"><span class="grab"></span><button class="sx" aria-label="Закрыть" onclick="set({pay:null})">${sv(I.x,16,2.4)}</button></div>${body}</div></div>`;
 }
 V.onboarding=()=>`<div class="ob col" style="min-height:100vh;position:relative;overflow:hidden">
- <div style="position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:380px"><div class="ph" aria-hidden="true">${M}</div>
+ <div style="position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:380px">${BRAND.logo?`<div class="ph" aria-hidden="true" style="background:none">${logoTile(56,17)}</div>`:`<div class="ph" aria-hidden="true">${M}</div>`}
   ${INTRO_VIDEO?`<video id="obVid" muted playsinline webkit-playsinline preload="auto" aria-hidden="true" style="width:min(100vw,430px);aspect-ratio:390/480;display:block;opacity:0;transition:opacity .12s;background:#0E0F13"></video>`
   :`<div class="glowA" aria-hidden="true" style="position:absolute;left:50%;top:50%;width:400px;height:400px;margin:-200px 0 0 -200px;border-radius:200px;background:radial-gradient(closest-side,${A}88,${A}00)"></div><img id="obCard" class="fcard" alt="" width="300" height="190" style="position:relative;display:block;width:300px;height:190px;border-radius:22px;background:${CARD}">`}
  </div>
@@ -478,7 +482,7 @@ V.onboarding=()=>`<div class="ob col" style="min-height:100vh;position:relative;
 
 V.home=()=>{
  const mine=S.mine.map(i=>({...CARDS[i],i}));
- const head=`<div class="row between"><div class="row" style="gap:10px"><div class="u" style="width:34px;height:34px;border-radius:11px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff">${M}</div><span style="font-weight:800;font-size:16px;white-space:nowrap">${BRAND.name}</span>${planChip()}</div>${mine.length?curToggle():''}</div>`;
+ const head=`<div class="row between"><div class="row" style="gap:10px">${BRAND.logo?logoTile(34,11):`<div class="u" style="width:34px;height:34px;border-radius:11px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff">${M}</div>`}<span style="font-weight:800;font-size:16px;white-space:nowrap">${BRAND.name}</span>${planChip()}</div>${mine.length?curToggle():''}</div>`;
  if(!mine.length)return head+emptyCard()+promo()+valueBlock();
  const usd=S.cur==='usd',tot=mine.reduce((a,c)=>a+c.usd,0);
  const money=v=>usd?fd(v):fr(v*R);
@@ -487,8 +491,8 @@ V.home=()=>{
  const W='calc(100vw - 56px)';
  return (S.plus?'<div class="plusglow"></div>':'')+head+`<div class="row between" style="align-items:flex-end;position:relative"><div class="col" style="gap:2px"><span class="mu" style="font-size:13px">Всего на картах</span><span class="u" style="font-weight:600;font-size:26px;letter-spacing:-.5px">${money(tot)}</span></div><span class="mu" style="font-size:12px;text-align:right">≈ ${usd?fr(tot*R):fd(tot)}</span></div>
  <div id="car" class="car">${mine.map(c=>`<button onclick="go('card',{card:${c.i}})" class="cardf ${S.plus?'pring':''}" style="width:${W};max-width:400px;aspect-ratio:1.586;border-radius:24px;background:${c.bg};color:${c.fg};text-align:left;box-shadow:0 20px 40px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.15)">
-   <div class="wm" style="right:-26px;bottom:-70px;font-size:250px;color:${c.fg==='#fff'?'rgba(255,255,255,.08)':'rgba(0,0,0,.07)'}">${M[0]}</div>
-   <div class="row" style="position:absolute;left:18px;top:18px;gap:8px"><div class="u" style="width:30px;height:30px;border-radius:9px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
+   <div class="wm" style="right:-26px;bottom:-70px;font-size:250px;color:${c.fg==='#fff'?'rgba(255,255,255,.08)':'rgba(0,0,0,.07)'}">${wmMark()}</div>
+   <div class="row" style="position:absolute;left:18px;top:18px;gap:8px">${BRAND.logo?logoTile(30,9):`<div class="u" style="width:30px;height:30px;border-radius:9px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center">${M}</div>`}<span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
    <span style="position:absolute;right:18px;top:24px;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.85">${S.plus?'PLUS · ':''}${c.tag}</span>
    <div class="col" style="position:absolute;left:18px;bottom:44px;gap:2px"><span style="font-size:12px;opacity:.75">Баланс</span><span class="u" style="font-weight:600;font-size:32px;letter-spacing:-.5px">${money(c.usd)}</span></div>
    <span class="mono" style="position:absolute;left:18px;bottom:16px;font-size:13px;font-weight:700;letter-spacing:2px;opacity:.85">${c.short} •• ${c.last}</span>
@@ -510,8 +514,8 @@ function bindCar(){const el=document.getElementById('car'),d=document.getElement
 const cardSlide=k=>{const c=CARDS[k],fz=S.frozen[k],on=k===S.card&&S.flipped;return `<div class="cslide" data-k="${k}"><button aria-label="Перевернуть карту" onclick="if(${k}===S.card)revealDetails();else goSlide(${k})" style="display:block;width:272px;height:430px;perspective:1400px">
   <div class="flip" id="flip${k}" style="transform:${on?'rotateY(180deg)':'none'}">
    <div class="face cardf ${S.plus?'pring':''}" style="border-radius:28px;background:${c.bg};color:${c.fg};box-shadow:0 30px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.18);text-align:left">
-    <div class="wm" style="left:-46px;bottom:-84px;font-size:380px;color:${c.fg==='#fff'?'rgba(255,255,255,.07)':'rgba(0,0,0,.07)'}">${M[0]}</div>
-    <div class="row" style="position:absolute;left:22px;top:22px;gap:8px"><div class="u" style="width:34px;height:34px;border-radius:10px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:15px">${BRAND.name}</span></div>
+    <div class="wm" style="left:-46px;bottom:-84px;font-size:380px;color:${c.fg==='#fff'?'rgba(255,255,255,.07)':'rgba(0,0,0,.07)'}">${wmMark()}</div>
+    <div class="row" style="position:absolute;left:22px;top:22px;gap:8px">${BRAND.logo?logoTile(34,10):`<div class="u" style="width:34px;height:34px;border-radius:10px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center">${M}</div>`}<span style="font-weight:800;font-size:15px">${BRAND.name}</span></div>
     <span style="position:absolute;right:22px;top:32px;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.85">${c.tag}</span>
     <div class="chipg" style="right:22px;top:96px;width:32px;height:42px"></div>
     <div class="col" style="position:absolute;left:22px;top:200px;gap:4px"><span style="font-size:13px;opacity:.75">Баланс карты</span><span class="u" style="font-weight:600;font-size:38px;letter-spacing:-1px">${c.bal}</span></div>
@@ -581,9 +585,9 @@ V.store=()=>{
  <div aria-hidden="true" style="position:absolute;left:50%;top:60px;width:380px;height:300px;margin-left:-190px;border-radius:190px;background:${c.glow};filter:blur(70px);transition:background .6s;pointer-events:none"></div>
  <div id="stage" style="position:relative;height:250px;display:flex;align-items:center;justify-content:center;perspective:1100px;touch-action:pan-y;user-select:none;-webkit-user-select:none">
   <div id="scard" class="scard3d" style="transform:rotateY(${S.spinShown}deg)"><div class="fc cardf" style="background:${c.bg};color:${c.fg};box-shadow:0 26px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)">
-   <div class="wm" style="right:-24px;bottom:-64px;font-size:240px;color:${c.wm}">${M[0]}</div>
+   <div class="wm" style="right:-24px;bottom:-64px;font-size:240px;color:${c.wm}">${wmMark()}</div>
    <div style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,${c.sheen}) 48%,rgba(255,255,255,0) 62%)"></div>
-   <div class="row" style="position:absolute;left:18px;top:18px;gap:8px"><div class="u" style="width:28px;height:28px;border-radius:8px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
+   <div class="row" style="position:absolute;left:18px;top:18px;gap:8px">${BRAND.logo?logoTile(28,8):`<div class="u" style="width:28px;height:28px;border-radius:8px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${M}</div>`}<span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
    ${c.nfc?wallets('right:14px;top:14px'):`<span style="position:absolute;right:18px;top:22px;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.85">${c.tag}</span>`}
    <div class="chipg" style="left:18px;top:78px;width:38px;height:28px"></div>
    ${c.nfc?`<span style="position:absolute;left:66px;top:81px;opacity:.8">${sv(I.nfc,22,2)}</span>`:''}
@@ -982,10 +986,10 @@ V.plusDone=()=>{
  <div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none">${cf}</div>
  <div class="col" style="position:relative;flex:1;align-items:center;gap:18px;padding:48px 20px 140px">
   <span style="font-size:13px;font-weight:800;letter-spacing:1px;color:var(--ok)">PLUS ПОДКЛЮЧЁН</span>
-  <div class="flipin cardf pring" style="width:310px;height:196px;border-radius:22px;background:${CARD};box-shadow:0 30px 60px ${A}66">
+  <div class="flipin cardf pring" style="width:310px;height:196px;border-radius:22px;background:${CARDBG};box-shadow:0 30px 60px ${A}66">
    <div class="shine"></div>
-   <div class="wm" style="right:-24px;bottom:-66px;font-size:240px;color:rgba(255,255,255,.08)">${M[0]}</div>
-   <div class="row" style="position:absolute;left:18px;top:18px;gap:8px"><div class="u" style="width:28px;height:28px;border-radius:8px;background:#fff;color:${A};font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
+   <div class="wm" style="right:-24px;bottom:-66px;font-size:240px;color:rgba(255,255,255,.08)">${wmMark()}</div>
+   <div class="row" style="position:absolute;left:18px;top:18px;gap:8px">${BRAND.logo?logoTile(28,8):`<div class="u" style="width:28px;height:28px;border-radius:8px;background:#fff;color:${A};font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${M}</div>`}<span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
    <span class="holo" style="position:absolute;right:16px;top:18px;height:26px;padding:0 10px;border-radius:13px;font-size:11px;font-weight:800;letter-spacing:1px;display:flex;align-items:center">PLUS</span>
    <span class="mono" style="position:absolute;left:18px;bottom:16px;font-size:13px;font-weight:700;letter-spacing:2px;opacity:.85">${c.short} •• ${c.last}</span></div>
   <div class="pop medal" style="width:92px;height:92px;border-radius:46px;padding:4px;background:conic-gradient(${A},#3DDC97,#F5C84B,${A});margin-top:6px"><div class="u" style="width:100%;height:100%;border-radius:42px;background:#15161B;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:36px;color:var(--ok)">+</div></div>
@@ -1021,7 +1025,7 @@ V.pin=()=>{const m=S.pinMode;
  const T={create:['Придумайте код','4 цифры для входа и подтверждения операций'],repeat:['Повторите код','Чтобы не ошибиться'],unlock:['Введите код',PIN()&&BIO()?'Или войдите по '+bioType:'Код от '+BRAND.name]}[m];
  const scan=S.bioScan;
  return `<div class="pinS">
-  <div class="u" style="width:56px;height:56px;border-radius:17px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff">${M}</div>
+  ${BRAND.logo?logoTile(56,17):`<div class="u" style="width:56px;height:56px;border-radius:17px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff">${M}</div>`}
   ${scan?`<div class="fid" style="margin-top:30px">${FID}<span class="ln"></span></div><span class="u" style="font-weight:600;font-size:20px">${bioType}…</span><span class="mu" style="font-size:14px">${bioReal?'Подтвердите на устройстве':'Демо: распознаём лицо'}</span>`
   :`<span class="u" style="font-weight:600;font-size:22px;margin-top:14px">${T[0]}</span><span class="mu" style="font-size:14px;text-align:center">${T[1]}</span>
   <div class="dots ${S.pinErr?'err':S.pinOk?'ok':''}">${[0,1,2,3].map(i=>`<i class="${i<S.pinBuf.length||S.pinOk?'f':''}"></i>`).join('')}</div>
