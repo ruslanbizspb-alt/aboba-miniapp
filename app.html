@@ -200,11 +200,10 @@ const rateOf=m=>CFG.cb*(1+m);
 const plusPrice=()=>S.plusTerm==='y'?CFG.plusYear:CFG.plusUsd,plusTermTxt=()=>S.plusTerm==='y'?'на год':'на 1 месяц';
 const curM=()=>S.plus||S.plusAdd?CFG.mPlus:CFG.mBase, curU=()=>S.plus||S.plusAdd?CFG.uPlus:CFG.uBase;
 const wasNow=(a,b)=>`<span style="white-space:nowrap">${a} → <b style="color:var(--ok)">${b}</b></span>`;
-let GIFT_SRC=BRAND.gift.toUpperCase()==='#6D4AFF'?'img/gift.png':'';
+let GIFT_SRC='img/gift.png'; /* маленькие иконки — всегда эталонная картинка подарка */
 const giftImg=()=>GIFT_SRC?`<img class="gift" src="${GIFT_SRC}" alt="">`:'<span class="gift"></span>';
 /* иконка подарка рисуется один раз из той же 3D-модели в цвете бренда */
 addEventListener('message',e=>{if(e.data&&e.data.giftIcon){GIFT_SRC=e.data.giftIcon;document.querySelectorAll('.gift').forEach(el=>{if(el.tagName==='IMG')el.src=GIFT_SRC;else el.outerHTML=giftImg()});const f=document.getElementById('giftGen');if(f)f.remove()}});
-addEventListener('load',()=>{const f=document.createElement('iframe');f.id='giftGen';f.src='gift.html?icon=1&accent='+encodeURIComponent(BRAND.gift.slice(1));f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;left:-2000px;top:0;width:256px;height:256px;border:0;opacity:0;pointer-events:none';document.body.appendChild(f)});
 const plusRub=()=>CFG.plusUsd*CFG.cb;
 const dec=(v,n=2)=>v.toFixed(n).replace('.',',');
 const rateTxt=m=>'1 $ = '+dec(rateOf(m))+' ₽';

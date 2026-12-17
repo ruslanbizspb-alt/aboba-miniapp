@@ -1,161 +1,115 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Подарок — прототип</title>
+<title>Подарок</title>
 <style>
 html,body{margin:0;height:100%;background:#0E0F13;color:#F2F3F5;font-family:-apple-system,system-ui,sans-serif;overflow:hidden}
+body.embed{background:transparent}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 #ui{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
 #hint{font-size:14px;color:#A0A3AE;transition:opacity .4s}
 #sw{display:flex;gap:10px;pointer-events:auto}
 #sw button{width:30px;height:30px;border-radius:15px;border:2px solid rgba(255,255,255,.25)}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head><body>
 <canvas id="c"></canvas>
 <div id="ui"><span id="hint">Нажмите на подарок</span><div id="sw"></div></div>
-<script type="module">
-import * as THREE from 'three';
-import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
-import {RoomEnvironment} from './vendor/RoomEnvironment.js';
-
+<script>
+/* Подарок OctPay — собран из эталонной картинки img/gift.png (слои: крышка, коробка, открытая коробка).
+   ?accent=HEX — цвет коробки и карты (лента не меняется) · ?open=1 — открыть сам · ?embed=1 — без подсказок · ?auto=1 — по кругу */
 const Q=new URLSearchParams(location.search);
-let ACCENT=Q.get('accent')?('#'+Q.get('accent').replace('#','')):'#6D4AFF';
-const AUTO=Q.get('auto')==='1';
-const EMBED=Q.get('embed')==='1'||Q.get('icon')==='1';const ICON=Q.get('icon')==='1',AUTOOPEN=Q.get('open')==='1';
-if(EMBED){document.getElementById('ui').style.display='none';document.body.style.background='transparent'}
+const EMBED=Q.get('embed')==='1',AUTO=Q.get('auto')==='1',AUTOOPEN=Q.get('open')==='1';
+let ACCENT=Q.get('accent')?'#'+Q.get('accent').replace('#',''):null;
+if(EMBED){document.body.classList.add('embed');document.getElementById('ui').style.display='none'}
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+function fit(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
+addEventListener('resize',fit);fit();
 
-const canvas=document.getElementById('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-const scene=new THREE.Scene();
-scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.45;
-const cam=new THREE.PerspectiveCamera(30,1,0.1,100);
-function fit(){const w=ICON?256:innerWidth,h=ICON?256:innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
- const need=ICON?6.6:(EMBED?8.6:6.9)/Math.min(1,cam.aspect*1.1);cam.position.set(0,need*0.42,need);cam.lookAt(0,ICON?1.05:(EMBED?1.7:1.25),0);cam.updateProjectionMatrix()}
-addEventListener('resize',fit);
-const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,6,4);scene.add(key);
-const rim=new THREE.DirectionalLight(0xB3A4FF,1.2);rim.position.set(-4,3,-3);scene.add(rim);
-scene.add(new THREE.AmbientLight(0xffffff,0.25));
+const N=['full','base','open','lid'],IMG={},RIB={},SRC={};let ready=0;
+const S=768;
+function load(n,suf){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src='img/gift/'+n+suf+'.png'})}
+function hsv(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h/=6;if(h<0)h+=1}return[h,mx?d/mx:0,mx]}
+function hexHsv(hex){const c=parseInt(hex.slice(1),16);return hsv((c>>16&255)/255,(c>>8&255)/255,(c&255)/255)}
+/* перекраска коробки под бренд: меняем оттенок всего, кроме ленты */
+function recolor(img,rib,hex){const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.drawImage(img,0,0,S,S);if(!hex)return c;
+ const T=hexHsv(hex),B=hexHsv('#5B3CF0');const dh=T[0]-B[0],ds=T[1]/Math.max(.01,B[1]),dv=T[2]/Math.max(.01,B[2]);
+ const m=document.createElement('canvas');m.width=m.height=S;const mx=m.getContext('2d');mx.drawImage(rib,0,0,S,S);const M=mx.getImageData(0,0,S,S).data;
+ const D=x.getImageData(0,0,S,S),p=D.data;
+ for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const k=1-M[i]/255;if(k<.02)continue;
+  let [h,s,v]=hsv(p[i]/255,p[i+1]/255,p[i+2]/255);h=(h+dh+1)%1;s=Math.min(1,s*ds);v=Math.min(1,v*Math.min(1.25,dv));
+  const f=h*6,ii=Math.floor(f),ff=f-ii,P=v*(1-s),Qv=v*(1-s*ff),Tt=v*(1-s*(1-ff));let R,G,Bb;switch(ii%6){case 0:R=v;G=Tt;Bb=P;break;case 1:R=Qv;G=v;Bb=P;break;case 2:R=P;G=v;Bb=Tt;break;case 3:R=P;G=Qv;Bb=v;break;case 4:R=Tt;G=P;Bb=v;break;default:R=v;G=P;Bb=Qv}
+  p[i]=p[i]*(1-k)+R*255*k;p[i+1]=p[i+1]*(1-k)+G*255*k;p[i+2]=p[i+2]*(1-k)+Bb*255*k}
+ x.putImageData(D,0,0);return c}
+function applyAccent(hex){ACCENT=hex;N.forEach(n=>IMG[n]=recolor(SRC[n],RIB[n],hex&&hex.toUpperCase()!=='#5B3CF0'&&hex.toUpperCase()!=='#6D4AFF'?hex:null))}
+Promise.all(N.flatMap(n=>[load(n,'').then(i=>SRC[n]=i),load(n,'_rib').then(i=>RIB[n]=i)])).then(()=>{applyAccent(ACCENT);ready=1;start()});
 
-/* ---------- материалы ---------- */
-const boxMat=new THREE.MeshPhysicalMaterial({roughness:.24,metalness:0,clearcoat:1,clearcoatRoughness:.08});
-const innerMat=new THREE.MeshPhysicalMaterial({roughness:.6,side:THREE.BackSide});
-const lidMat=boxMat.clone();
-const uT={value:0};
-function makeRibbon(){const ribbonMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.35,clearcoat:1,clearcoatRoughness:.04,iridescence:1,iridescenceIOR:1.6,iridescenceThicknessRange:[250,900]});
-ribbonMat.onBeforeCompile=sh=>{
- sh.uniforms.uT=uT;
- sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;');
- sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-uniform float uT;varying vec3 vW;
-vec3 holo(float t){t=fract(t)*4.0;
- vec3 a=vec3(.12,.92,.62),b=vec3(1.,.80,.18),c=vec3(1.,.33,.72),d=vec3(.55,.45,1.);
- if(t<1.)return mix(a,b,smoothstep(0.,1.,t));if(t<2.)return mix(b,c,smoothstep(1.,2.,t));if(t<3.)return mix(c,d,smoothstep(2.,3.,t));return mix(d,a,smoothstep(3.,4.,t));}`)
- .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( holo(vW.x*.42+vW.y*.55+vW.z*.3-uT*.45)*(1.0+0.55*pow(max(0.0,sin((vW.x+vW.y*1.3-vW.z*.6)*2.2-uT*3.0)),12.0)), opacity );');
-};return ribbonMat}
-const ribbonMat=makeRibbon(),lidRib=makeRibbon();
-function setAccent(hex){ACCENT=hex;const c=new THREE.Color(hex);
- boxMat.color.copy(c);lidMat.color.copy(c).lerp(new THREE.Color('#ffffff'),.06);
- innerMat.color.copy(c).multiplyScalar(.35);boxMat.sheenColor=new THREE.Color(hex).lerp(new THREE.Color('#ffffff'),.5);lidMat.sheenColor=boxMat.sheenColor;
- cardTex&&drawCard()}
+/* перелив ленты: блик + мягкая смена оттенка, только по маске ленты */
+const sh=document.createElement('canvas');sh.width=sh.height=S;const shx=sh.getContext('2d');
+function shimmer(n,t,str){shx.globalCompositeOperation='source-over';shx.clearRect(0,0,S,S);
+ const p=((t*.42)%1.6)-.3,g=shx.createLinearGradient(S*(p-.25),0,S*(p+.15),S*.9);
+ g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.42,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,'+(.7*str)+')');g.addColorStop(.58,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(255,255,255,0)');
+ shx.fillStyle=g;shx.fillRect(0,0,S,S);
+ const h=(t*40)%360;shx.fillStyle=`hsla(${h},95%,62%,${.12*str})`;shx.fillRect(0,0,S,S);
+ shx.globalCompositeOperation='destination-in';shx.drawImage(RIB[n],0,0,S,S);return sh}
 
-/* ---------- коробка ---------- */
-const W=2,H=1.45,T=.07,R=.22;
-function rr(w,d,r){const s=new THREE.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
-const gift=new THREE.Group();scene.add(gift);
-const baseG=new THREE.Group();gift.add(baseG);
-const ring=rr(W,W,R);ring.holes.push(rr(W-2*T,W-2*T,R*.6));
-const wallsGeo=new THREE.ExtrudeGeometry(ring,{depth:H,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:3,curveSegments:10});
-wallsGeo.rotateX(-Math.PI/2);
-const walls=new THREE.Mesh(wallsGeo,boxMat);baseG.add(walls);
-const inside=new THREE.Mesh(new THREE.BoxGeometry(W-2*T-.01,H-.02,W-2*T-.01),innerMat);inside.position.y=H/2;baseG.add(inside);
-const bottom=new THREE.Mesh(new THREE.ExtrudeGeometry(rr(W,W,R),{depth:.06,bevelEnabled:false,curveSegments:10}).rotateX(-Math.PI/2),boxMat);baseG.add(bottom);
-// лента на стенках
-const BW=.38,BT=.08;
-[[0,1],[0,-1],[1,0],[-1,0]].forEach(([x,z])=>{const g=new RoundedBoxGeometry(x?BT:BW,H+.02,x?BW:BT,4,.035);const m=new THREE.Mesh(g,ribbonMat);m.position.set(x*(W/2+BT/2-.01),H/2+.01,z*(W/2+BT/2-.01));baseG.add(m)});
-// крышка
-const lid=new THREE.Group();gift.add(lid);
-const LW=W+.16,LH=.42;
-const lidBox=new THREE.Mesh(new RoundedBoxGeometry(LW,LH,LW,5,.09),lidMat);lid.add(lidBox);
-const lb1=new THREE.Mesh(new RoundedBoxGeometry(LW+.14,LH+.08,BW,4,.04),lidRib),lb2=new THREE.Mesh(new RoundedBoxGeometry(BW,LH+.08,LW+.14,4,.04),lidRib);lid.add(lb1,lb2);
-// бант
-const bow=new THREE.Group();bow.position.y=LH/2+.04;lid.add(bow);
-const loopG=new THREE.TorusGeometry(.3,.12,28,80);loopG.scale(1.35,.95,.5);
-[-1,1].forEach(sg=>{const l=new THREE.Mesh(loopG,lidRib);l.position.set(sg*.4,.27,-.02);l.rotation.set(-.18,0,sg*.42);bow.add(l)});
-[-1,1].forEach(sg=>{const a=sg*.55,len=.62;const t=new THREE.Mesh(new RoundedBoxGeometry(.26,.06,len,4,.028),lidRib);t.position.set(Math.sin(a)*len/2,.03,Math.cos(a)*len/2);t.rotation.set(-.08,a,0);bow.add(t)});
-const knot=new THREE.Mesh(new RoundedBoxGeometry(.34,.28,.3,5,.12),lidRib);knot.position.y=.13;bow.add(knot);
-const LID_Y=H+LH/2+.01;lid.position.y=LID_Y;
-// тень
-const sc=document.createElement('canvas');sc.width=sc.height=128;{const x=sc.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
-const shadow=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.01;scene.add(shadow);
+function cardColor(){return ACCENT||'#6D4AFF'}
+function shade(hex,k){const c=parseInt(hex.slice(1),16);let r=c>>16&255,g=c>>8&255,b=c&255;const t=k>0?255:14;k=Math.abs(k);r=Math.round(r+(t-r)*k);g=Math.round(g+(t-g)*k);b=Math.round(b+(t-b)*k);return`rgb(${r},${g},${b})`}
+function rrect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawCard(cx,cy,w,flat,tilt,shine){const h=w/1.586;ctx.save();ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1,Math.max(.06,flat));
+ ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=w*.12;ctx.shadowOffsetY=w*.06;
+ const A=cardColor(),g=ctx.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,shade(A,.24));g.addColorStop(.5,A);g.addColorStop(1,shade(A,-.42));
+ rrect(-w/2,-h/2,w,h,w*.07);ctx.fillStyle=g;ctx.fill();ctx.shadowColor='transparent';ctx.save();ctx.clip();
+ const s=ctx.createLinearGradient(-w/2,-h/2,w/2,h/2);s.addColorStop(0,'rgba(255,255,255,.16)');s.addColorStop(.45,'rgba(255,255,255,0)');ctx.fillStyle=s;ctx.fillRect(-w/2,-h/2,w,h);
+ if(shine>0&&shine<1){const sx=-w*.9+w*1.8*shine,sg=ctx.createLinearGradient(sx-w*.2,0,sx+w*.2,0);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.45)');sg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sg;ctx.fillRect(-w/2,-h/2,w,h)}
+ ctx.restore();
+ const cg=ctx.createLinearGradient(0,-h*.1,0,h*.12);cg.addColorStop(0,'#F6E6A8');cg.addColorStop(1,'#C9A85B');rrect(-w*.38,-h*.12,w*.14,h*.2,w*.02);ctx.fillStyle=cg;ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.65)';ctx.font=`600 ${Math.round(w*.055)}px ui-monospace,Menlo,monospace`;ctx.fillText('••••  ••••  ••••  ••••',-w*.38,h*.34);ctx.restore()}
 
-/* ---------- карта без логотипа ---------- */
-const CW=1.6,CH=1.01;let cardTex;
-const cc=document.createElement('canvas');cc.width=1024;cc.height=646;
-function shade(hex,k){const c=new THREE.Color(hex);return '#'+c.lerp(new THREE.Color(k>0?'#ffffff':'#0E0F13'),Math.abs(k)).getHexString()}
-function drawCard(){const x=cc.getContext('2d');const g=x.createLinearGradient(0,0,1024,646);g.addColorStop(0,shade(ACCENT,.18));g.addColorStop(.5,ACCENT);g.addColorStop(1,shade(ACCENT,-.4));x.fillStyle=g;x.fillRect(0,0,1024,646);
- const s=x.createLinearGradient(0,0,1024,646);s.addColorStop(.35,'rgba(255,255,255,0)');s.addColorStop(.5,'rgba(255,255,255,.16)');s.addColorStop(.62,'rgba(255,255,255,0)');x.fillStyle=s;x.fillRect(0,0,1024,646);
- const cg=x.createLinearGradient(90,230,250,350);cg.addColorStop(0,'#F4E3A1');cg.addColorStop(1,'#C9A85B');x.fillStyle=cg;x.beginPath();x.roundRect(90,230,150,112,22);x.fill();
- x.fillStyle='rgba(255,255,255,.55)';x.font='600 46px ui-monospace,Menlo,monospace';x.fillText('••••  ••••  ••••  ••••',90,560);cardTex.needsUpdate=true}
-cardTex=new THREE.CanvasTexture(cc);cardTex.colorSpace=THREE.SRGBColorSpace;cardTex.anisotropy=8;
-const cardShape=rr(CW,CH,.08);
-const cardGeo=new THREE.ExtrudeGeometry(cardShape,{depth:.025,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:2,curveSegments:12});
-cardGeo.translate(0,0,-.0125);
-const uv=cardGeo.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,uv.getX(i)/CW+.5,uv.getY(i)/CH+.5)}
-const cardMat=new THREE.MeshPhysicalMaterial({map:cardTex,roughness:.35,clearcoat:1,clearcoatRoughness:.08});
-const card=new THREE.Mesh(cardGeo,cardMat);gift.add(card);
-// свечение
-const gc=document.createElement('canvas');gc.width=gc.height=256;
-const glowTex=new THREE.CanvasTexture(gc);
-function drawGlow(){const x=gc.getContext('2d');x.clearRect(0,0,256,256);const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.25,shade(ACCENT,.3)+'aa');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,256,256);glowTex.needsUpdate=true}
-const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));glow.scale.set(EMBED?3:4.2,EMBED?3:4.2,1);scene.add(glow);
-setAccent(ACCENT);drawGlow();
-const CONF=[];{const g=new RoundedBoxGeometry(.16,.04,.09,2,.015);for(let i=0;i<46;i++){const m=new THREE.Mesh(g,ribbonMat);const r=k=>Math.abs(Math.sin(i*12.9898+k)*43758.5453)%1;
- m.userData={a:r(1)*Math.PI*2,sp:1.6+r(2)*2.2,up:3.2+r(3)*2.6,rx:(r(4)-.5)*14,ry:(r(5)-.5)*14,d:r(6)*.25,s:.7+r(7)*.8};m.visible=false;gift.add(m);CONF.push(m)}}
+const rnd=(i,k)=>Math.abs(Math.sin(i*12.9898+k*78.233)*43758.5453)%1;
+const RC=['#6EE7B7','#FDE68A','#F9A8D4','#C4B5FD','#A7F3D0','#FBCFE8'];
+const CONF=Array.from({length:70},(_,i)=>({a:-Math.PI/2+(rnd(i,1)-.5)*2.4,sp:.55+rnd(i,2)*.75,rot:(rnd(i,3)-.5)*14,d:rnd(i,4)*.18,w:.012+rnd(i,5)*.016,c:RC[i%RC.length],ph:rnd(i,6)*6}));
+const SPK=Array.from({length:18},(_,i)=>({x:rnd(i,7),y:rnd(i,8),ph:rnd(i,9)*6.28,s:.5+rnd(i,10)}));
+function star(x,y,r,a){if(a<=.01)return;ctx.save();ctx.globalAlpha=a;ctx.translate(x,y);const g=ctx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.3,'rgba(220,210,255,.6)');g.addColorStop(1,'rgba(200,180,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(0,-r*1.6);ctx.quadraticCurveTo(r*.12,-r*.12,r*1.6,0);ctx.quadraticCurveTo(r*.12,r*.12,0,r*1.6);ctx.quadraticCurveTo(-r*.12,r*.12,-r*1.6,0);ctx.quadraticCurveTo(-r*.12,-r*.12,0,-r*1.6);ctx.fill();ctx.restore()}
 
-/* ---------- анимация ---------- */
-const ease=t=>t<0?0:t>1?1:t,eo=t=>1-Math.pow(1-ease(t),3),eio=t=>{t=ease(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2},back=t=>{t=ease(t);const c=1.7;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
-let opened=-1; // время начала открытия
-const clock=new THREE.Clock();let fixedT=null;
-function pose(t){
- uT.value=t;
- const o=opened<0?-1:t-opened; // время от нажатия
- gift.rotation.y=-.55+Math.sin(t*.6)*.06;
- const idle=o<0?1:Math.max(0,1-o/.4);
- gift.position.y=Math.sin(t*1.8)*.05*idle;
- // ожидание: подпрыгивание
- let squash=0;if(o>=0&&o<.5){squash=Math.sin(o/.5*Math.PI*2)*.06*(1-o/.5)}
- baseG.scale.set(1+squash,1-squash,1+squash);
- // крышка
- const lt=o<0?0:eo((o-.35)/.7);
- lid.position.set(-.3*lt,LID_Y*(1-squash)+.55*lt,-2.8*lt);
- lid.rotation.set(-.9*lt,.3*lt,.35*lt);
- const fade=o<0?1:1-ease((o-.6)/.45);lidMat.opacity=fade;lidMat.transparent=fade<1;lid.visible=fade>0.01;
- lidRib.opacity=fade;lidRib.transparent=fade<1;
- // карта
- const ct=o<0?0:back((o-.6)/1.2),ft=o<0?0:eio((o-.9)/1.1);
- card.position.set(0,.5+2.05*ct+Math.sin(t*1.6)*.04*ft,.2*ft);
- card.rotation.set(-Math.PI/2*(1-ft)+(-.08)*ft,(1-ft)*.3+.55*ft*0+Math.sin(t*.9)*.06*ft,0);
- card.visible=!ICON;
- const gp=new THREE.Vector3();card.getWorldPosition(gp);glow.position.copy(gp).add(new THREE.Vector3(0,0,-.6));
- glow.material.opacity=o<0?0:ease((o-.7)/.6)*.75;
- CONF.forEach(m=>{const u=m.userData,tt=o-.42-u.d;if(o<0||tt<0||tt>2.6){m.visible=false;return}m.visible=true;m.position.set(Math.cos(u.a)*u.sp*tt,H+.3+u.up*tt-4.6*tt*tt,Math.sin(u.a)*u.sp*tt);m.rotation.set(u.rx*tt,u.ry*tt,0);const k=u.s*Math.max(0,1-tt/2.6);m.scale.set(k,k,k)});
- hint.style.opacity=o<0?1:(o>2.6?1:0);hint.textContent=o<0?'Нажмите на подарок':'Нажмите, чтобы закрыть';
- if(AUTO&&fixedT===null){if(o<0&&t%7>1.5&&opened<0)opened=t;if(o>5)opened=-1}
+const cl=v=>v<0?0:v>1?1:v,eo=v=>1-Math.pow(1-cl(v),3),eio=v=>{v=cl(v);return v<.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2},ob=v=>{v=cl(v);const c=1.5;return 1+(c+1)*Math.pow(v-1,3)+c*Math.pow(v-1,2)};
+let opened=-1,fixedT=null,t0=performance.now();const hint=document.getElementById('hint');
+function frame(t){
+ ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);if(!ready)return;
+ const o=opened<0?-1:t-opened;
+ const G=Math.min(W*(EMBED?1.02:.92),H*(EMBED?.78:.62));
+ const k=G/S,gx=W/2-G/2,gy=H*(EMBED?.98:.86)-G*.86;
+ const idle=o<0?1:Math.max(0,1-o/.35);const fy=(Math.sin(t*1.7)*.012-.006)*G*idle;
+ const pg=ctx.createRadialGradient(W/2,gy+G*.83,0,W/2,gy+G*.83,G*.55);pg.addColorStop(0,'rgba(110,80,255,.30)');pg.addColorStop(1,'rgba(110,80,255,0)');ctx.fillStyle=pg;ctx.fillRect(0,0,W,H);
+ const cardOn=o>.62,ct=o<0?0:ob((o-.62)/1.15),ft=o<0?0:eio((o-.8)/1.0);
+ const cardY=gy+G*.52-ct*G*.62+Math.sin(t*1.5)*G*.008*ft,cardX=W/2,cw=G*.62;
+ if(o>.55){ctx.save();ctx.globalCompositeOperation='lighter';const ra=cl((o-.6)/.6)*.22;ctx.translate(cardX,cardY);ctx.rotate(t*.18);
+  for(let i=0;i<16;i++){ctx.rotate(Math.PI/8);const g=ctx.createLinearGradient(0,0,0,-G*.75);g.addColorStop(0,`rgba(190,170,255,${ra})`);g.addColorStop(1,'rgba(190,170,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-G*.01,0);ctx.lineTo(-G*.05,-G*.75);ctx.lineTo(G*.05,-G*.75);ctx.lineTo(G*.01,0);ctx.fill()}
+  ctx.restore();const gl=ctx.createRadialGradient(cardX,cardY,0,cardX,cardY,G*.5);gl.addColorStop(0,`rgba(255,255,255,${.35*cl((o-.6)/.5)})`);gl.addColorStop(.35,`rgba(150,120,255,${.25*cl((o-.6)/.5)})`);gl.addColorStop(1,'rgba(120,90,255,0)');ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=gl;ctx.fillRect(0,0,W,H);ctx.restore()}
+ let sq=0,wob=0;if(o>=0&&o<.5){const q=o/.5;sq=Math.sin(q*Math.PI)*.05;wob=Math.sin(o*46)*.035*(1-q)}
+ const split=o>=.42,bn=split?'open':'full';
+ ctx.save();ctx.translate(W/2,gy+G*.83+fy);ctx.rotate(wob);ctx.scale(1+sq*.7,1-sq);ctx.translate(-W/2,-(gy+G*.83));
+ ctx.drawImage(IMG[bn],gx,gy,G,G);ctx.save();ctx.globalCompositeOperation='lighter';ctx.drawImage(shimmer(bn,t,.55),gx,gy,G,G);ctx.restore();
+ if(cardOn){ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,gy+283*k);ctx.lineTo(gx+595*k,gy+283*k);ctx.lineTo(gx+385*k,gy+383*k);ctx.lineTo(gx+177*k,gy+283*k);ctx.lineTo(0,gy+283*k);ctx.closePath();ctx.clip();
+  drawCard(cardX,cardY,cw,.45+.55*ft,(1-ft)*-.08+Math.sin(t*.9)*.02*ft,cl((o-2.0)/.9));ctx.restore()}
+ if(split&&o<1.5){const lt=o<0?0:eo((o-.42)/.55),lf=o<0?1:1-cl((o-.75)/.5);
+  ctx.save();ctx.globalAlpha=lf;const lx=-G*.32*eio((o-.5)/.9),ly=-G*.55*lt+G*.25*eio((o-.75)/.8);
+  ctx.translate(W/2+lx,gy+G*.42+ly+fy-sq*G*.15);ctx.rotate(-.5*lt);ctx.scale(1-.12*lt,1-.12*lt);ctx.translate(-W/2,-(gy+G*.42));
+  ctx.drawImage(IMG.lid,gx,gy,G,G);ctx.globalCompositeOperation='lighter';ctx.drawImage(shimmer('lid',t+.3,.55),gx,gy,G,G);ctx.restore()}
+ ctx.restore();
+ if(o>.38&&o<1.1){const a=Math.max(0,1-Math.abs(o-.5)/.45)*.55;const fl=ctx.createRadialGradient(W/2,gy+G*.35,0,W/2,gy+G*.35,G*.7);fl.addColorStop(0,`rgba(255,255,255,${a})`);fl.addColorStop(1,'rgba(180,150,255,0)');ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=fl;ctx.fillRect(0,0,W,H);ctx.restore()}
+ CONF.forEach(c=>{const tt=o-.44-c.d;if(o<0||tt<0||tt>2.4)return;const x=W/2+Math.cos(c.a)*c.sp*G*tt,y=gy+G*.35+Math.sin(c.a)*c.sp*G*tt*1.15+G*.55*tt*tt;
+  ctx.save();ctx.globalAlpha=Math.max(0,1-tt/2.4);ctx.translate(x,y);ctx.rotate(c.rot*tt);ctx.scale(1,Math.cos(t*8+c.ph));ctx.fillStyle=c.c;rrect(-c.w*G,-c.w*G*.35,c.w*G*2,c.w*G*.7,c.w*G*.2);ctx.fill();ctx.restore()});
+ SPK.forEach(s=>{const tw=Math.max(0,Math.sin(t*2+s.ph));const on=o<0?.35:Math.min(1,.35+cl((o-.6)/.5));star(W/2+(s.x-.5)*G*1.1,gy+G*(.05+s.y*.75),G*.012*s.s*(.6+tw),on*tw)});
+ if(!EMBED){hint.style.opacity=o<0||o>3?1:0;hint.textContent=o<0?'Нажмите на подарок':'Нажмите, чтобы закрыть'}
+ if(AUTO&&fixedT===null){if(opened<0&&t%8>1.5)opened=t;if(o>6)opened=-1}
 }
-const hint=document.getElementById('hint');
-canvas.addEventListener('pointerup',()=>{const t=clock.getElapsedTime();if(opened<0)opened=t;else if(t-opened>2)opened=-1;try{Telegram.WebApp.HapticFeedback.impactOccurred('medium')}catch(_){}});
-function loop(){const t=fixedT??clock.getElapsedTime();if(AUTOOPEN&&opened<0&&t>.7&&!loop.done){opened=t;loop.done=1}pose(t);renderer.render(scene,cam);if(fixedT===null)requestAnimationFrame(loop)}
-fit();
-if(ICON){shadow.visible=false;card.visible=false;fixedT=0;pose(0);gift.position.y=0;renderer.render(scene,cam);try{parent.postMessage({giftIcon:canvas.toDataURL('image/png'),accent:ACCENT},'*')}catch(_){}}else loop();
-// цвета бренда для проверки
-if(!EMBED){const sw=document.getElementById('sw');['#6D4AFF','#2F6BFF','#12B886','#FF5A5F','#F59F00','#111827'].forEach(c=>{const b=document.createElement('button');b.style.background=c;b.onclick=()=>{setAccent(c);drawGlow()};sw.appendChild(b)})}
-addEventListener('message',e=>{if(e.data&&e.data.accent){setAccent(e.data.accent);drawGlow()}if(e.data==='open'&&opened<0)opened=clock.getElapsedTime()});
-// для отладки кадров: __frame(время, сек. от нажатия|null)
-window.__frame=(t,o)=>{fixedT=t;opened=o==null?-1:t-o;pose(t);renderer.render(scene,cam)};
-window.__accent=c=>{setAccent(c);drawGlow()};
+function now(){return(performance.now()-t0)/1000}
+function start(){(function tick(){if(fixedT!==null)return;const t=now();if(AUTOOPEN&&opened<0&&t>.8&&!tick.d){opened=t;tick.d=1}frame(t);requestAnimationFrame(tick)})()}
+cv.addEventListener('pointerup',()=>{const t=now();if(opened<0)opened=t;else if(t-opened>2.5)opened=-1;try{Telegram.WebApp.HapticFeedback.impactOccurred('medium')}catch(_){}});
+if(!EMBED){const sw=document.getElementById('sw');['#5B3CF0','#2F6BFF','#12B886','#FF5A5F','#F59F00','#111827'].forEach(c=>{const b=document.createElement('button');b.style.background=c;b.onclick=()=>applyAccent(c);sw.appendChild(b)})}
+addEventListener('message',e=>{if(e.data&&e.data.accent)applyAccent(e.data.accent);if(e.data==='open'&&opened<0)opened=now()});
+window.__frame=(t,o)=>{fixedT=t;opened=o==null?-1:t-o;frame(t)};
+window.__accent=c=>applyAccent(c);
+window.__ready=()=>ready;
 </script>
 </body></html>
