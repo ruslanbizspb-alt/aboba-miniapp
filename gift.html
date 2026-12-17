@@ -22,7 +22,7 @@ import {RoomEnvironment} from './vendor/RoomEnvironment.js';
 const Q=new URLSearchParams(location.search);
 let ACCENT=Q.get('accent')?('#'+Q.get('accent').replace('#','')):'#6D4AFF';
 const AUTO=Q.get('auto')==='1';
-const EMBED=Q.get('embed')==='1';
+const EMBED=Q.get('embed')==='1'||Q.get('icon')==='1';const ICON=Q.get('icon')==='1',AUTOOPEN=Q.get('open')==='1';
 if(EMBED){document.getElementById('ui').style.display='none';document.body.style.background='transparent'}
 
 const canvas=document.getElementById('c');
@@ -33,8 +33,8 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.45;
 const cam=new THREE.PerspectiveCamera(30,1,0.1,100);
-function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
- const need=6.9/Math.min(1,cam.aspect*1.1);cam.position.set(0,need*0.42,need);cam.lookAt(0,1.25,0);cam.updateProjectionMatrix()}
+function fit(){const w=ICON?256:innerWidth,h=ICON?256:innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
+ const need=ICON?6.6:(EMBED?8.6:6.9)/Math.min(1,cam.aspect*1.1);cam.position.set(0,need*0.42,need);cam.lookAt(0,ICON?1.05:(EMBED?1.7:1.25),0);cam.updateProjectionMatrix()}
 addEventListener('resize',fit);
 const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,6,4);scene.add(key);
 const rim=new THREE.DirectionalLight(0xB3A4FF,1.2);rim.position.set(-4,3,-3);scene.add(rim);
@@ -111,7 +111,7 @@ const card=new THREE.Mesh(cardGeo,cardMat);gift.add(card);
 const gc=document.createElement('canvas');gc.width=gc.height=256;
 const glowTex=new THREE.CanvasTexture(gc);
 function drawGlow(){const x=gc.getContext('2d');x.clearRect(0,0,256,256);const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.25,shade(ACCENT,.3)+'aa');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,256,256);glowTex.needsUpdate=true}
-const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));glow.scale.set(4.2,4.2,1);scene.add(glow);
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));glow.scale.set(EMBED?3:4.2,EMBED?3:4.2,1);scene.add(glow);
 setAccent(ACCENT);drawGlow();
 
 /* ---------- анимация ---------- */
@@ -137,7 +137,7 @@ function pose(t){
  const ct=o<0?0:back((o-.6)/1.2),ft=o<0?0:eio((o-.9)/1.1);
  card.position.set(0,.5+2.05*ct+Math.sin(t*1.6)*.04*ft,.2*ft);
  card.rotation.set(-Math.PI/2*(1-ft)+(-.08)*ft,(1-ft)*.3+.55*ft*0+Math.sin(t*.9)*.06*ft,0);
- card.visible=o>=0||true;
+ card.visible=!ICON;
  const gp=new THREE.Vector3();card.getWorldPosition(gp);glow.position.copy(gp).add(new THREE.Vector3(0,0,-.6));
  glow.material.opacity=o<0?0:ease((o-.7)/.6)*.75;
  hint.style.opacity=o<0?1:(o>2.6?1:0);hint.textContent=o<0?'Нажмите на подарок':'Нажмите, чтобы закрыть';
@@ -145,8 +145,9 @@ function pose(t){
 }
 const hint=document.getElementById('hint');
 canvas.addEventListener('pointerup',()=>{const t=clock.getElapsedTime();if(opened<0)opened=t;else if(t-opened>2)opened=-1;try{Telegram.WebApp.HapticFeedback.impactOccurred('medium')}catch(_){}});
-function loop(){const t=fixedT??clock.getElapsedTime();pose(t);renderer.render(scene,cam);if(fixedT===null)requestAnimationFrame(loop)}
-fit();loop();
+function loop(){const t=fixedT??clock.getElapsedTime();if(AUTOOPEN&&opened<0&&t>.7&&!loop.done){opened=t;loop.done=1}pose(t);renderer.render(scene,cam);if(fixedT===null)requestAnimationFrame(loop)}
+fit();
+if(ICON){shadow.visible=false;card.visible=false;fixedT=0;pose(0);gift.position.y=0;renderer.render(scene,cam);try{parent.postMessage({giftIcon:canvas.toDataURL('image/png'),accent:ACCENT},'*')}catch(_){}}else loop();
 // цвета бренда для проверки
 if(!EMBED){const sw=document.getElementById('sw');['#6D4AFF','#2F6BFF','#12B886','#FF5A5F','#F59F00','#111827'].forEach(c=>{const b=document.createElement('button');b.style.background=c;b.onclick=()=>{setAccent(c);drawGlow()};sw.appendChild(b)})}
 addEventListener('message',e=>{if(e.data&&e.data.accent){setAccent(e.data.accent);drawGlow()}if(e.data==='open'&&opened<0)opened=clock.getElapsedTime()});
