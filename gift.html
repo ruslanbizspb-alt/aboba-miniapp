@@ -34,7 +34,7 @@ const scene=new THREE.Scene();
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.45;
 const cam=new THREE.PerspectiveCamera(30,1,0.1,100);
 function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
- const need=6.2/Math.min(1,cam.aspect*1.05);cam.position.set(0,need*0.42,need);cam.lookAt(0,1.25,0);cam.updateProjectionMatrix()}
+ const need=6.9/Math.min(1,cam.aspect*1.1);cam.position.set(0,need*0.42,need);cam.lookAt(0,1.25,0);cam.updateProjectionMatrix()}
 addEventListener('resize',fit);
 const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,6,4);scene.add(key);
 const rim=new THREE.DirectionalLight(0xB3A4FF,1.2);rim.position.set(-4,3,-3);scene.add(rim);
@@ -45,16 +45,16 @@ const boxMat=new THREE.MeshPhysicalMaterial({roughness:.38,metalness:0,clearcoat
 const innerMat=new THREE.MeshPhysicalMaterial({roughness:.6,side:THREE.BackSide});
 const lidMat=boxMat.clone();
 const uT={value:0};
-function makeRibbon(){const ribbonMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.18,metalness:.25,clearcoat:1,clearcoatRoughness:.06,iridescence:.7,iridescenceIOR:1.5,iridescenceThicknessRange:[200,700]});
+function makeRibbon(){const ribbonMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.35,clearcoat:1,clearcoatRoughness:.04,iridescence:1,iridescenceIOR:1.6,iridescenceThicknessRange:[250,900]});
 ribbonMat.onBeforeCompile=sh=>{
  sh.uniforms.uT=uT;
  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;');
  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
 uniform float uT;varying vec3 vW;
 vec3 holo(float t){t=fract(t)*4.0;
- vec3 a=vec3(.239,.863,.592),b=vec3(.961,.784,.294),c=vec3(1.,.478,.776),d=vec3(.70,.64,1.);
+ vec3 a=vec3(.12,.92,.62),b=vec3(1.,.80,.18),c=vec3(1.,.33,.72),d=vec3(.55,.45,1.);
  if(t<1.)return mix(a,b,smoothstep(0.,1.,t));if(t<2.)return mix(b,c,smoothstep(1.,2.,t));if(t<3.)return mix(c,d,smoothstep(2.,3.,t));return mix(d,a,smoothstep(3.,4.,t));}`)
- .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( holo(vW.x*.28+vW.y*.36+vW.z*.18-uT*.22), opacity );');
+ .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( holo(vW.x*.42+vW.y*.55+vW.z*.3-uT*.45)*(1.0+0.55*pow(max(0.0,sin((vW.x+vW.y*1.3-vW.z*.6)*2.2-uT*3.0)),12.0)), opacity );');
 };return ribbonMat}
 const ribbonMat=makeRibbon(),lidRib=makeRibbon();
 function setAccent(hex){ACCENT=hex;const c=new THREE.Color(hex);
@@ -74,19 +74,19 @@ const walls=new THREE.Mesh(wallsGeo,boxMat);baseG.add(walls);
 const inside=new THREE.Mesh(new THREE.BoxGeometry(W-2*T-.01,H-.02,W-2*T-.01),innerMat);inside.position.y=H/2;baseG.add(inside);
 const bottom=new THREE.Mesh(new THREE.ExtrudeGeometry(rr(W,W,R),{depth:.06,bevelEnabled:false,curveSegments:10}).rotateX(-Math.PI/2),boxMat);baseG.add(bottom);
 // лента на стенках
-const BW=.34;
-[[0,1],[0,-1],[1,0],[-1,0]].forEach(([x,z])=>{const g=new THREE.BoxGeometry(x?.03:BW,H+.02,x?BW:.03);const m=new THREE.Mesh(g,ribbonMat);m.position.set(x*(W/2+.015),H/2,z*(W/2+.015));baseG.add(m)});
+const BW=.38,BT=.08;
+[[0,1],[0,-1],[1,0],[-1,0]].forEach(([x,z])=>{const g=new RoundedBoxGeometry(x?BT:BW,H+.02,x?BW:BT,4,.035);const m=new THREE.Mesh(g,ribbonMat);m.position.set(x*(W/2+BT/2-.01),H/2+.01,z*(W/2+BT/2-.01));baseG.add(m)});
 // крышка
 const lid=new THREE.Group();gift.add(lid);
 const LW=W+.16,LH=.42;
 const lidBox=new THREE.Mesh(new RoundedBoxGeometry(LW,LH,LW,5,.09),lidMat);lid.add(lidBox);
-const lb1=new THREE.Mesh(new RoundedBoxGeometry(LW+.02,LH+.02,BW,3,.02),lidRib),lb2=new THREE.Mesh(new RoundedBoxGeometry(BW,LH+.02,LW+.02,3,.02),lidRib);lid.add(lb1,lb2);
+const lb1=new THREE.Mesh(new RoundedBoxGeometry(LW+.14,LH+.08,BW,4,.04),lidRib),lb2=new THREE.Mesh(new RoundedBoxGeometry(BW,LH+.08,LW+.14,4,.04),lidRib);lid.add(lb1,lb2);
 // бант
-const bow=new THREE.Group();bow.position.y=LH/2;lid.add(bow);
-const loopG=new THREE.TorusGeometry(.34,.085,20,64);loopG.scale(1.3,.78,.42);
-[-1,1].forEach(s=>{const l=new THREE.Mesh(loopG,lidRib);l.position.set(s*.42,.24,0);l.rotation.set(-.35,s*.35,s*.38);bow.add(l)});
-[-1,1].forEach(s=>{const t=new THREE.Mesh(new RoundedBoxGeometry(.2,.05,.62,2,.02),lidRib);t.position.set(s*.2,.03,.3);t.rotation.set(-.2,s*.55,0);bow.add(t)});
-const knot=new THREE.Mesh(new THREE.SphereGeometry(.17,32,20),lidRib);knot.scale.set(1,.85,.9);knot.position.y=.12;bow.add(knot);
+const bow=new THREE.Group();bow.position.y=LH/2+.04;lid.add(bow);
+const loopG=new THREE.TorusGeometry(.3,.12,28,80);loopG.scale(1.35,.95,.5);
+[-1,1].forEach(sg=>{const l=new THREE.Mesh(loopG,lidRib);l.position.set(sg*.4,.27,-.02);l.rotation.set(-.18,0,sg*.42);bow.add(l)});
+[-1,1].forEach(sg=>{const a=sg*.55,len=.62;const t=new THREE.Mesh(new RoundedBoxGeometry(.26,.06,len,4,.028),lidRib);t.position.set(Math.sin(a)*len/2,.03,Math.cos(a)*len/2);t.rotation.set(-.08,a,0);bow.add(t)});
+const knot=new THREE.Mesh(new RoundedBoxGeometry(.34,.28,.3,5,.12),lidRib);knot.position.y=.13;bow.add(knot);
 const LID_Y=H+LH/2+.01;lid.position.y=LID_Y;
 // тень
 const sc=document.createElement('canvas');sc.width=sc.height=128;{const x=sc.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
