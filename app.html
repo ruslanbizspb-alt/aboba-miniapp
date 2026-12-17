@@ -93,6 +93,20 @@ nav.tabs button.on{color:var(--soft);font-weight:800}
 .holo{background:linear-gradient(90deg,var(--accent),#3DDC97,#F5C84B,#FF7AC6,var(--accent));background-size:200% 100%;animation:holo 4s linear infinite;color:#fff}
 .pchip.on{padding:0 12px;border:0;letter-spacing:1.5px;font-size:12px;box-shadow:0 0 18px rgba(61,220,151,.25)}
 .hring{border:2px solid transparent!important}
+#amt.ed{cursor:text;border-bottom:2px dashed rgba(255,255,255,.18);padding:0 6px 2px}
+.promo{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px}.promo::-webkit-scrollbar{display:none}
+.pb{flex:0 0 calc(100% - 8px);scroll-snap-align:center;position:relative;overflow:hidden;height:132px;border-radius:22px;padding:16px 16px 14px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;border:1px solid rgba(255,255,255,.08)}
+.pb img{position:absolute;right:-6px;top:50%;width:132px;height:132px;transform:translateY(-50%) rotate(-6deg);filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));pointer-events:none;animation:pbf 4s ease-in-out infinite}
+@keyframes pbf{0%,100%{transform:translateY(-50%) rotate(-6deg)}50%{transform:translateY(-54%) rotate(-2deg)}}
+.pb .go{align-self:flex-start;height:30px;padding:0 12px;border-radius:10px;background:#fff;color:#111;font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px}
+.pdots{display:flex;gap:5px;justify-content:center;margin-top:-4px}.pdots i{width:6px;height:6px;border-radius:3px;background:#3A3C45;transition:all .3s}.pdots i.on{width:16px;background:var(--tx)}
+.vrow{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border-radius:18px;background:#15161B;border:1px solid #1F2128;text-align:left}
+.vrow .vi{width:40px;height:40px;flex-shrink:0;border-radius:13px;display:flex;align-items:center;justify-content:center}
+.flash{animation:flash 1.2s ease}@keyframes flash{0%{background:rgba(61,220,151,.28)}100%{background:transparent}}
+.pterm{flex:1;padding:12px;border-radius:14px;background:var(--s2);text-align:left;display:flex;flex-direction:column;gap:2px;border:1.5px solid transparent}
+.scard3d{position:relative;width:300px;height:190px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform}
+.scard3d>.fc{position:absolute;inset:0;border-radius:20px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.scard3d>.bk{transform:rotateY(180deg)}
 @keyframes ring{from{background-position:0 0,0% 0}to{background-position:0 0,100% 0}}
 .pring{position:relative;border-color:transparent!important;box-shadow:0 0 0 0 transparent;animation:pglow 4s linear infinite}
 .pring::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;z-index:3;background:linear-gradient(90deg,#8B6BFF,#3DDC97,#FFD23F,#FF5FC1,#8B6BFF,#3DDC97,#FFD23F,#FF5FC1,#8B6BFF);background-size:200% 100%;animation:holo 3s linear infinite;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
@@ -181,8 +195,9 @@ const S={screen:'onboarding',stack:[],cur:'usd',mine:P.get('empty')?[]:[0],hcard
   plusMode:1,plus:false,pin:true,push:true,pinMode:'create',pinBuf:'',pinFirst:'',pinErr:false,pinOk:false,auth:null,frostAnim:-1,calc:0,calcCur:'rub',saved:0,lastSave:'',plusSince:''};
 /* ---------- механика v4: «бесплатная карта + Plus» (README «OctPay — механика и расчёты», 17.12.2026) ----------
    Все значения — параметры админки, на экранах ничего не зашито. ЦБ в драфте — пример, в продакшене — живой курс. */
-const CFG={cb:82.313,mBase:.21,mPlus:.16,uBase:.10,uPlus:.045,plusUsd:10,minUsd:25,minRubTopup:1000,inactFee:.3,inactKeep:10,inactMonths:2,reissueFee:3,reissueMin:5};
+const CFG={cb:82.313,mBase:.21,mPlus:.16,uBase:.10,uPlus:.045,plusUsd:10,minUsd:25,minRubTopup:1000,inactFee:.3,inactKeep:10,inactMonths:2,reissueFee:3,reissueMin:5,plusYear:50,yearCreditDays:3};
 const rateOf=m=>CFG.cb*(1+m);
+const plusPrice=()=>S.plusTerm==='y'?CFG.plusYear:CFG.plusUsd,plusTermTxt=()=>S.plusTerm==='y'?'на год':'на 1 месяц';
 const curM=()=>S.plus||S.plusAdd?CFG.mPlus:CFG.mBase, curU=()=>S.plus||S.plusAdd?CFG.uPlus:CFG.uBase;
 const wasNow=(a,b)=>`<span style="white-space:nowrap">${a} → <b style="color:var(--ok)">${b}</b></span>`;
 let GIFT_SRC=BRAND.gift.toUpperCase()==='#6D4AFF'?'img/gift.png':'';
@@ -260,18 +275,18 @@ function receiptData(){
  const c=CARDS[S.tcard]||CARDS[0];
  if(S.rtype==='reissue')return{head:'Карта перевыпущена',op:'ПЕРЕВЫПУСК КАРТЫ',id:'000188',totalLabel:'КОМИССИЯ',total:'$'+CFG.reissueFee,rows:[['НОВАЯ КАРТА',c.n.toUpperCase()],['СТАРАЯ КАРТА','•• '+(S.oldLast||'')+' ЗАКРЫТА'],['СПИСАНО','$'+CFG.reissueFee+' С БАЛАНСА'],['ПЕРЕНЕСЕНО',d2(S.reBal!=null?S.reBal:c.usd)]]};
  const L=S.lastOp||{usd:CFG.minUsd,payStr:u?ut(usdtFor(CFG.minUsd,CFG.uBase)):fr(minRub()),rateStr:rateTxt(CFG.mBase),feeStr:pctT(CFG.uBase)+' · '+ut(usdtFor(CFG.minUsd,CFG.uBase)-CFG.minUsd),save:''};
- if(S.rtype==='issue'||S.rtype==='card')return{head:'Карта выпущена',op:'ВЫПУСК КАРТЫ',id:'000184',totalLabel:'ИТОГО ЗА КАРТУ',total:'$0',rows:[['КАРТА',c.n.toUpperCase()],['ВАЛЮТА','USD'],['ВЫПУСК','БЕСПЛАТНО'],['ОПЛАТА',pay],['ОПЛАЧЕНО',L.payStr],u?['КОМИССИЯ СЕРВИСА',L.feeStr]:['КУРС',L.rateStr],['ПОПОЛНЕНИЕ',d2(L.usd)]].concat(L.pm?[['PLUS · 1 МЕСЯЦ','$'+L.pm]]:[]),tx:u};
+ if(S.rtype==='issue'||S.rtype==='card')return{head:'Карта выпущена',op:'ВЫПУСК КАРТЫ',id:'000184',totalLabel:'ИТОГО ЗА КАРТУ',total:'$0',rows:[['КАРТА',c.n.toUpperCase()],['ВАЛЮТА','USD'],['ВЫПУСК','БЕСПЛАТНО'],['ОПЛАТА',pay],['ОПЛАЧЕНО',L.payStr],u?['КОМИССИЯ СЕРВИСА',L.feeStr]:['КУРС',L.rateStr],['ПОПОЛНЕНИЕ',d2(L.usd)]].concat(L.pm?[[L.pm===CFG.plusYear?'PLUS · ГОД':'PLUS · 1 МЕСЯЦ','$'+L.pm]]:[]),tx:u};
  if(S.rtype==='topup'){const T=S.lastOp||{usd:100,payStr:u?ut(usdtFor(100,CFG.uBase)):fr(rubFor(100,CFG.mBase)),rateStr:rateTxt(CFG.mBase),feeStr:pctT(CFG.uBase)+' · '+ut(usdtFor(100,CFG.uBase)-100),save:''};
-  return{head:'Карта пополнена',op:'ПОПОЛНЕНИЕ КАРТЫ',id:'000186',totalLabel:'ЗАЧИСЛЕНО',total:d2(T.usd),rows:[['КАРТА',c.n.toUpperCase()],['ОПЛАТА',pay],['ОПЛАЧЕНО',T.payStr],u?['КОМИССИЯ СЕРВИСА',T.feeStr]:['КУРС',T.rateStr]].concat(T.pm?[['PLUS · 1 МЕСЯЦ','$'+T.pm]]:T.plus?[['ТАРИФ','PLUS']]:[]).concat(T.save?[['ЭКОНОМИЯ PLUS',T.save]]:[]),tx:u}}
+  return{head:'Карта пополнена',op:'ПОПОЛНЕНИЕ КАРТЫ',id:'000186',totalLabel:'ЗАЧИСЛЕНО',total:d2(T.usd),rows:[['КАРТА',c.n.toUpperCase()],['ОПЛАТА',pay],['ОПЛАЧЕНО',T.payStr],u?['КОМИССИЯ СЕРВИСА',T.feeStr]:['КУРС',T.rateStr]].concat(T.pm?[[T.pm===CFG.plusYear?'PLUS · ГОД':'PLUS · 1 МЕСЯЦ','$'+T.pm]]:T.plus?[['ТАРИФ','PLUS']]:[]).concat(T.save?[['ЭКОНОМИЯ PLUS',T.save]]:[]),tx:u}}
  if(S.rtype==='steam')return{head:'Steam пополнен',op:'ПОПОЛНЕНИЕ STEAM',id:'000185',total:'1 000 ₽',rows:[['АККАУНТ','gaben'],['ЗАЧИСЛЕНО','1 000 ₽'],['КОМИССИЯ','[%]'],['СТАТУС','ДОСТАВЛЕНО']]};
  return{head:'eSIM куплена',op:'ESIM',id:'000187',total:'[цена]',rows:[['СТРАНА','ТУРЦИЯ'],['ПАКЕТ','5 ГБ · 15 ДНЕЙ'],['СРОК','С ПОДКЛЮЧЕНИЯ'],['СТАТУС','ГОТОВА К УСТАНОВКЕ']]};
 }
 
 /* ---------- экраны ---------- */
 const V={};
-const APL='<svg viewBox="0 0 24 24" width="13" height="13" fill="#fff"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
-const GGL='<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>';
-const wallets=(pos)=>`<span class="row" aria-label="Работает с Apple Pay и Google Pay" style="position:absolute;${pos};gap:5px">${[APL,GGL].map(i=>`<span style="width:26px;height:26px;border-radius:13px;background:rgba(10,10,14,.38);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center">${i}</span>`).join('')}</span>`;
+const APL='<svg viewBox="0 0 24 24" width="13" height="13" fill="#fff" style="display:block"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
+const GGL='<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff" style="display:block"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>';
+const wallets=(pos)=>`<span class="row" aria-label="Работает с Apple Pay и Google Pay" style="position:absolute;${pos};gap:6px">${[[GGL,'Pay'],[APL,'Pay']].map(([i,t])=>`<span style="height:26px;padding:0 9px 0 8px;border-radius:9px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:3px;color:#fff;font:600 13px/1 -apple-system,'SF Pro Text',system-ui,sans-serif;letter-spacing:-.1px"><span style="display:flex;width:13px;height:13px;align-items:center;justify-content:center;margin-top:-1px">${i}</span>${t}</span>`).join('')}</span>`;
 const emptyCard=()=>`<div class="col" style="align-items:center;gap:18px;padding:6px 0 4px">
  <button onclick="go('store')" aria-label="Выпустить карту" class="floaty" style="display:block;width:100%;max-width:340px">
   <div class="cardf" style="width:100%;aspect-ratio:1.586;border-radius:24px;background:linear-gradient(140deg,${mix(A,'#FFFFFF',.12)} 0%,${A} 45%,${mix(A,'#0E0F13',.35)} 100%);box-shadow:0 30px 60px ${A}55,inset 0 1px 0 rgba(255,255,255,.25);text-align:left">
@@ -279,12 +294,30 @@ const emptyCard=()=>`<div class="col" style="align-items:center;gap:18px;padding
    <div class="shim" style="position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.07) 30%,rgba(255,255,255,.22) 50%,rgba(255,255,255,.07) 70%,rgba(255,255,255,0) 100%)"></div>
    <div class="row" style="position:absolute;left:20px;top:20px;gap:8px"><div class="u" style="width:30px;height:30px;border-radius:9px;background:#fff;color:${A};font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:15px">${BRAND.name}</span></div>
    <div class="chipg" style="left:20px;top:44%;width:38px;height:28px"></div>
-   ${wallets('right:62px;top:20px')}<span class="chip" style="position:absolute;right:18px;top:20px;height:26px;background:rgba(255,255,255,.2);color:#fff">$0</span>
+   ${wallets('right:16px;top:18px')}
    <div class="row" style="position:absolute;left:20px;right:20px;bottom:18px;justify-content:space-between"><span class="col" style="gap:2px"><span class="u" style="font-weight:600;font-size:18px">Выпустить карту</span><span style="font-size:12px;font-weight:700;opacity:.85">Бесплатно при пополнении от $${CFG.minUsd}</span></span><span style="width:36px;height:36px;border-radius:18px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center">${sv(I.plus,18,2.4)}</span></div>
   </div></button>
  <span class="mu" style="font-size:14px;text-align:center;max-width:290px;line-height:1.5">У вас пока нет карты. Нажмите на неё — выпуск 2 минуты, оплата рублями или USDT. $${CFG.minUsd} останутся на вашей карте.</span>
 </div>`;
 
+/* ---------- баннеры-карусель на главной: добавить баннер = одна строка ---------- */
+const PROMO=()=>[
+ {img:'p_plus',t:BRAND.name.split(' ')[0]+' Plus',s:'Курс '+dec(rateOf(CFG.mBase))+' → '+dec(rateOf(CFG.mPlus))+' ₽ · USDT '+pctT(CFG.uPlus),cta:'Подробнее',bg:'linear-gradient(120deg,#3B2A8F 0%,#1D1640 70%)',on:"go('plus')",plus:1},
+ {img:'p_steam',t:'Пополнение Steam',s:'Деньги на аккаунте за 1–5 минут. С Plus комиссия −50%',cta:'Пополнить',bg:'linear-gradient(120deg,#16314F 0%,#121A28 70%)',on:"go('steam')"},
+ {img:'p_esim',t:'eSIM для поездок',s:'Интернет в 150+ странах без смены сим-карты',cta:'Выбрать',bg:'linear-gradient(120deg,#123F36 0%,#111B19 70%)',on:"go('esim')"},
+ {img:'p_invite',t:'Пригласи друга',s:'5 друзей с пополнением — Plus на 3 месяца',cta:'Пригласить',bg:'linear-gradient(120deg,#4A1E45 0%,#1C1220 70%)',on:"go('profile')"}];
+const promo=()=>{const P=PROMO();return `<div class="col" style="gap:10px"><div id="promo" class="promo" onscroll="promoDots()">${P.map((b,k)=>`<button class="pb ${b.plus?'pring':''}" style="background:${b.bg}" onclick="${b.on}"><img src="img/${b.img}.png" alt=""><span class="col" style="gap:4px;max-width:62%;position:relative"><span class="u" style="font-weight:600;font-size:17px;line-height:1.15">${b.t}</span><span style="font-size:12px;color:rgba(255,255,255,.72);line-height:1.35">${b.s}</span></span><span class="go">${b.cta}${sv(I.right,12,3)}</span></button>`).join('')}</div><div class="pdots">${P.map((_,k)=>`<i class="${k===(S.promoI||0)?'on':''}"></i>`).join('')}</div></div>`};
+function promoDots(){const el=document.getElementById('promo');if(!el)return;const k=Math.round(el.scrollLeft/(el.firstElementChild.offsetWidth+10));if(k!==S.promoI){S.promoI=k}document.querySelectorAll('.pdots i').forEach((d,i)=>d.classList.toggle('on',i===k))}
+let promoT=0,promoHold=0;
+function bindPromo(){const el=document.getElementById('promo');if(!el)return;const w=()=>el.firstElementChild.offsetWidth+10;el.scrollLeft=(S.promoI||0)*w();
+ ['touchstart','pointerdown'].forEach(ev=>el.addEventListener(ev,()=>{promoHold=Date.now()},{passive:true}));
+ clearInterval(promoT);promoT=setInterval(()=>{const e=document.getElementById('promo');if(!e){clearInterval(promoT);return}if(Date.now()-promoHold<5000)return;const n=e.children.length;S.promoI=((S.promoI||0)+1)%n;e.scrollTo({left:S.promoI*(e.firstElementChild.offsetWidth+10),behavior:'smooth'})},3000)}
+/* блок «зачем мы» на главной без карты */
+const valueBlock=()=>`<div class="col" style="gap:8px">
+ <span class="h2" style="margin-bottom:2px">Что внутри ${BRAND.name}</span>
+ <div class="vrow"><span class="vi" style="background:var(--abg)">${giftImg().replace('class="gift"','class="gift" style="width:30px;height:30px;animation:none"')}</span><span class="col" style="gap:2px"><b style="font-size:14px">Карта бесплатно</b><span class="mu" style="font-size:12px;line-height:1.4">При первом пополнении от $${CFG.minUsd} — эти деньги остаются на карте. Apple Pay и Google Pay.</span></span></div>
+ <button class="vrow pring" style="background:linear-gradient(120deg,#1E1838,#15161B 75%)" onclick="go('plus')"><span class="vi holo" style="font-weight:800;font-size:18px">+</span><span class="col" style="gap:2px;flex:1"><b style="font-size:14px">Выгодный курс с Plus</b><span class="mu" style="font-size:12px;line-height:1.4">Рубли ${dec(rateOf(CFG.mBase))} → ${dec(rateOf(CFG.mPlus))} ₽ за $1, USDT ${pctT(CFG.uBase)} → ${pctT(CFG.uPlus)}. От $${CFG.plusUsd} в месяц.</span></span><span class="mu" style="align-self:center">${sv(I.right,16,2)}</span></button>
+ <button class="vrow" onclick="go('catalog')"><span class="vi" style="background:#173A2C;color:var(--ok)">${sv(I.grid,20,2)}</span><span class="col" style="gap:2px;flex:1"><b style="font-size:14px">Не только карта</b><span class="mu" style="font-size:12px;line-height:1.4">Пополнение Steam, eSIM для поездок и онлайн-пополнения — 40+ сервисов.</span></span><span class="mu" style="align-self:center">${sv(I.right,16,2)}</span></button></div>`;
 const svcStrip=()=>{const top=[['St','Steam','games'],['eS','eSIM','travel'],['AI','ChatGPT','ai'],['Sp','Spotify','subs'],['PS','PlayStation','games']];
  return `<button class="row" style="gap:12px;padding:12px 14px 12px 16px;border-radius:20px;background:linear-gradient(120deg,#15161B,#1A1B22);border:1px solid #23252D;text-align:left" onclick="go('catalog')">
  <span class="col" style="gap:2px;flex:1"><span style="font-size:15px;font-weight:800">Сервисы</span><span class="mu" style="font-size:12px;white-space:nowrap">40+ сервисов</span></span>
@@ -313,14 +346,14 @@ const shelf=()=>{const b=BADGES(),n=b.filter(x=>x[2]).length;return `<div class=
  <div class="row between" style="font-size:13px"><span style="font-weight:800">Ачивки</span><span class="mu">${n} из 12</span></div>
  <div class="row between">${b.map(x=>`<div class="col" style="width:58px;align-items:center;gap:6px;opacity:${x[2]?1:.4}"><span style="width:46px;height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;background:${x[2]===2?'#123A2C':x[2]?'var(--s3)':'var(--s1)'};border:2px solid ${x[2]===2?'#3DDC97':x[2]?A:'#34363F'};color:${x[2]===2?'#3DDC97':'var(--tx)'}">${x[0]}</span><span style="font-size:10px;font-weight:700;color:#C9CBD3;text-align:center;line-height:1.25">${x[1]}</span></div>`).join('')}</div></div>`};
 function nextCharge(){const d=new Date();d.setMonth(d.getMonth()+1);return d.toLocaleDateString('ru-RU')}
-function connectPlus(){ok();const d=new Date();S.plus=true;S.plusCancel=false;S.savedRub=0;S.savedUsdt=0;S.plusSince=d.toLocaleDateString('ru-RU');S.stack=['home'];S.pay=null;S.screen='plusDone';render();scrollTo(0,0)}
+function connectPlus(){ok();const d=new Date();S.plusPaid=S.plusTerm==='y'?'y':'m';S.plusPaidAt=Date.now();S.plus=true;S.plusCancel=false;S.savedRub=0;S.savedUsdt=0;S.plusSince=d.toLocaleDateString('ru-RU');S.stack=['home'];S.pay=null;S.screen='plusDone';render();scrollTo(0,0)}
 function dropPlus(){hap('medium');S.plus=false;S.plusCancel=false;S.savedRub=0;S.savedUsdt=0;toast('Plus отключён — демо');render()}
 function openPay(kind){hap();S.pay={kind,step:kind==='reissue'?'confirm':'invoice',t0:Date.now()};if(kind!=='reissue'){S.pm=S.m==='rub'?'sbp':'usdt';render();startTimer()}else render()}
 function doReissue(){const c=CARDS[0],fee=CFG.reissueFee;if(c.usd<CFG.reissueMin){toast('Недостаточно средств для перевыпуска');return}ok();S.oldLast=c.last;c.usd=Math.round((c.usd-fee)*100)/100;S.reBal=c.usd;c.last=rnd4();c.n=c.short+' •• '+c.last;syncCards();appTx(0,{m:M,n:'Перевыпуск карты',s:'Сегодня · старая •• '+S.oldLast+' закрыта',a:'−$'+fee,r:'reissue'},'Выпуск');appSave();S.tcard=0;S.card=0;S.pay=null;go('receipt',{rtype:'reissue'})}
 let payTimer=0;
 function startTimer(){clearInterval(payTimer);payTimer=setInterval(()=>{const e=document.getElementById('tmr');if(!S.pay||!e){if(!S.pay)clearInterval(payTimer);return}const lim=(S.pm==='usdt'?30:15)*60,left=Math.max(0,lim-Math.floor((Date.now()-S.pay.t0)/1000));e.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');if(!left){S.pay.expired=true;render()}},1000)}
 function finishPay(){ok();const k=S.pay.kind;S.rm=S.pm;
- const q=quote();if(q.pm){S.plus=true;S.plusCancel=true;S.savedRub=0;S.savedUsdt=0;S.plusSince=new Date().toLocaleDateString('ru-RU');S.plusAdd=false}
+ const q=quote();if(q.pm){S.plus=true;S.plusCancel=S.plusTerm!=='y';S.plusPaid=S.plusTerm==='y'?'y':'m';S.plusPaidAt=Date.now();S.savedRub=0;S.savedUsdt=0;S.plusSince=new Date().toLocaleDateString('ru-RU');S.plusAdd=false}
  const L={usd:q.usd,payStr:q.payStr,rateStr:q.rateStr,feeStr:q.feeStr,plus:S.plus,pm:q.pm,save:S.plus?(q.usdt?ut(q.saveU):fr(q.saveR)):''};
  S.lastOp=L;if(q.usdt)MON.usdt+=q.usd;else MON.rub+=q.usd;if(S.plus){if(q.usdt)S.savedUsdt+=q.saveU;else S.savedRub+=q.saveR}
  const how=q.usdt?'USDT '+NETS[S.net].name:'СБП';
@@ -333,16 +366,30 @@ V.issuing=()=>`<div class="col" style="min-height:70vh;align-items:center;justif
  <span class="mu" style="font-size:12px;line-height:1.5;max-width:300px">Если выпуск не пройдёт, деньги не пропадут: зачислим их, как только карта будет готова, или вернём. <button style="color:var(--soft);font-weight:800;font-size:12px" onclick="toast('Поддержка — скоро')">Поддержка</button></span></div>`;
 function plusUpSheet(){
  if(!S.plusUp||S.screen!=='topup')return'';
- const q=quote(),on=!!S.plusAdd,u=q.usdt,P=BRAND.name.split(' ')[0];
- const noPlus=u?ut(usdtFor(q.usd,CFG.uBase)):fr(Math.round(rubFor(q.usd,CFG.mBase))),withPlus=u?ut(usdtFor(q.usd,CFG.uPlus)+usdtFor(CFG.plusUsd,CFG.uPlus)):fr(Math.round(rubFor(q.usd,CFG.mPlus))+Math.round(rubFor(CFG.plusUsd,CFG.mPlus)));
- const perks=[['₽','Курс '+dec(rateOf(CFG.mBase))+' ₽ → '+dec(rateOf(CFG.mPlus))+' ₽ за $1'],['₮','USDT: комиссия '+pctT(CFG.uBase)+' → '+pctT(CFG.uPlus)],['St','Steam и пополнения — на 50% меньше комиссия'],['eS','eSIM на 50% выгоднее']];
- return `<div class="sheetWrap"><div class="sheetBg" onclick="set({plusUp:false})"></div><div class="sheet"><div class="shead"><span class="grab"></span><button class="sx" aria-label="Закрыть" onclick="set({plusUp:false})">${sv(I.x,16,2.4)}</button></div>
- <div class="row" style="gap:10px"><span class="u" style="font-weight:600;font-size:19px">${P}</span><span class="pchip on holo">PLUS</span><span class="mu" style="font-size:13px;font-weight:700">$${CFG.plusUsd} / мес</span></div>
- <span class="mu" style="font-size:13px;margin-top:-6px">Выгоднее уже с этого пополнения</span>
- <div class="col" style="gap:0;border-radius:16px;background:#1C1D23;padding:2px 14px">${perks.map((x,k,a)=>`<div class="row" style="gap:12px;padding:11px 0;${k<a.length-1?'border-bottom:1px solid var(--line)':''}"><span style="width:30px;height:30px;flex-shrink:0;border-radius:10px;background:var(--abg);color:var(--soft);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">${x[0]}</span><span style="font-size:14px;font-weight:700;line-height:1.35">${x[1]}</span></div>`).join('')}</div>
- <button class="row ${on?'pring':''}" style="gap:12px;padding:14px;border-radius:16px;text-align:left;background:${on?'#1A1730':'var(--s2)'}" onclick="hap();S.plusAdd=!S.plusAdd;render()"><span class="chk ${on?'on':''}">${on?sv(I.check,14,3.4):''}</span><span class="col" style="gap:3px;flex:1"><b style="font-size:14px;line-height:1.35">Оплатить первый месяц Plus вместе с ${S.issue?'выпуском':'пополнением'}</b><span class="mu" style="font-size:12px;line-height:1.4">$${CFG.plusUsd} · 1 месяц, без автопродления. Тарифы Plus — сразу на это пополнение</span></span></button>
- <div class="col" style="border-radius:16px;background:#1C1D23;padding:2px 14px">${[['На карту',d2(q.usd),''],['Без Plus',noPlus,''],['С Plus: карта по курсу Plus',u?ut(usdtFor(q.usd,CFG.uPlus)):fr(Math.round(rubFor(q.usd,CFG.mPlus))),'mu'],['С Plus: первый месяц Plus ($'+CFG.plusUsd+')',u?ut(usdtFor(CFG.plusUsd,CFG.uPlus)):fr(Math.round(rubFor(CFG.plusUsd,CFG.mPlus))),'mu'],['Итого с Plus',withPlus,'ok']].map((r,k,a)=>`<div class="row between" style="padding:11px 0;gap:12px;font-size:${r[2]==='mu'?13:14}px;${k<a.length-1?'border-bottom:1px solid var(--line)':''}"><span class="mu">${r[0]}</span><b style="${r[2]==='ok'?'color:var(--ok)':r[2]==='mu'?'color:#C9CBD3;font-weight:700':''}">${r[1]}</b></div>`).join('')}</div>
- <button class="cta" style="height:52px;font-size:15px" onclick="hap();set({plusUp:false})">${on?'Готово · к оплате '+q.payStr:'Продолжить без Plus'}</button></div></div>`;
+ const q=quote(),on=!!S.plusAdd,u=q.usdt,P=BRAND.name.split(' ')[0],y=S.plusTerm==='y',price=plusPrice();
+ const mUsd=S.calcUsd||300,yearSave=saveRubOf(mUsd)*12,yearSaveU=saveUsdtOf(mUsd)*12,plusYearRub=CFG.plusYear*CFG.cb;
+ const cardBase=u?ut(usdtFor(q.usd,CFG.uBase)):fr(Math.round(rubFor(q.usd,CFG.mBase)));
+ const cardPlus=u?ut(usdtFor(q.usd,CFG.uPlus)):fr(Math.round(rubFor(q.usd,CFG.mPlus)));
+ const plusPart=u?ut(usdtFor(price,CFG.uPlus)):fr(Math.round(rubFor(price,CFG.mPlus)));
+ const total=u?ut(usdtFor(q.usd,CFG.uPlus)+usdtFor(price,CFG.uPlus)):fr(Math.round(rubFor(q.usd,CFG.mPlus))+Math.round(rubFor(price,CFG.mPlus)));
+ const pills=[[dec(rateOf(CFG.mBase))+' → '+dec(rateOf(CFG.mPlus))+' ₽'],['USDT '+pctT(CFG.uBase)+' → '+pctT(CFG.uPlus)],['Steam −50%'],['eSIM −50%']];
+ const row=(l,v,st)=>`<div class="row between" style="padding:9px 0;gap:10px;font-size:13px"><span class="mu">${l}</span><b style="${st||''}">${v}</b></div>`;
+ return `<div class="sheetWrap"><div class="sheetBg" onclick="set({plusUp:false})"></div><div class="sheet" style="max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;gap:12px"><div class="shead"><span class="grab"></span><button class="sx" aria-label="Закрыть" onclick="set({plusUp:false})">${sv(I.x,16,2.4)}</button></div>
+ <div class="row" style="gap:10px"><span class="u" style="font-weight:600;font-size:20px">${P}</span><span class="pchip on holo">PLUS</span><span class="mu" style="font-size:13px;font-weight:700">от $${CFG.plusUsd} / мес</span></div>
+ <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:-2px">${pills.map(x=>`<span style="height:26px;padding:0 10px;border-radius:9px;background:var(--abg);color:var(--soft);font-size:12px;font-weight:800;display:inline-flex;align-items:center">${x[0]}</span>`).join('')}</div>
+ <div class="col" style="gap:10px;padding:14px;border-radius:18px;background:linear-gradient(120deg,#1E1838,#15161B 75%);border:1px solid #2A2448">
+  <div class="row between"><span style="font-size:13px;font-weight:800">Сколько пополняете в месяц</span><span class="row" style="gap:4px">${[100,300,500].map(v=>`<button style="height:26px;padding:0 9px;border-radius:8px;font-size:12px;font-weight:800;${v===mUsd?'background:var(--tx);color:var(--bg)':'background:var(--s3);color:#C9CBD3'}" onclick="hap();set({calcUsd:${v}})">$${v}</button>`).join('')}</span></div>
+  <span style="font-size:13px;color:#C9CBD3;line-height:1.4">При пополнении ~$${mUsd} в месяц с Plus вы экономите за год</span>
+  <span class="u" style="font-weight:600;font-size:30px;letter-spacing:-.5px;color:var(--ok);line-height:1">${u?ut(yearSaveU):'≈ '+fr(Math.round(yearSave))}</span>
+  <span class="mu" style="font-size:12px;line-height:1.4">${u?`Комиссия ${pctT(CFG.uBase)} → ${pctT(CFG.uPlus)}`:`Чистыми ≈ ${fr(Math.round(yearSave-plusYearRub))} после Plus на год ($${CFG.plusYear})`}</span></div>
+ <div class="col" style="border-radius:16px;background:#1C1D23;padding:4px 14px">
+  <span style="font-size:13px;font-weight:800;padding:8px 0 2px">Ваш ${S.issue?'выпуск':'платёж'} · $${dec(q.usd).replace(',00','')} на карту</span>
+  ${row('Без Plus · курс '+(u?pctT(CFG.uBase):dec(rateOf(CFG.mBase))+' ₽'),cardBase)}
+  ${row('С Plus · курс '+(u?pctT(CFG.uPlus):dec(rateOf(CFG.mPlus))+' ₽'),cardPlus,'color:var(--ok)')}
+  ${row('+ Plus '+(y?'на год':'на месяц')+' ($'+price+')',plusPart,'color:#C9CBD3')}</div>
+ <div class="row" style="gap:8px">${[['m','1 месяц','$'+CFG.plusUsd,'без автопродления'],['y','Год','$'+CFG.plusYear,'вместо $'+CFG.plusUsd*12+' · −'+Math.round((1-CFG.plusYear/(CFG.plusUsd*12))*100)+'%']].map(t=>`<button class="pterm ${S.plusTerm===t[0]||(!S.plusTerm&&t[0]==='m')?'pring':''}" style="${S.plusTerm===t[0]||(!S.plusTerm&&t[0]==='m')?'background:#1A1730':''}" onclick="hap();set({plusTerm:'${t[0]}'})"><span class="mu" style="font-size:12px;font-weight:700">${t[1]}</span><span class="u" style="font-weight:600;font-size:20px">${t[2]}</span><span style="font-size:11px;color:${t[0]==='y'?'var(--ok)':'#8E909A'};font-weight:700">${t[3]}</span></button>`).join('')}</div>
+ <button class="row ${on?'pring':''}" style="gap:12px;padding:14px;border-radius:16px;text-align:left;background:${on?'#1A1730':'var(--s2)'}" onclick="hap();S.plusAdd=!S.plusAdd;S.rateFlash=Date.now();render()"><span class="chk ${on?'on':''}">${on?sv(I.check,14,3.4):''}</span><span class="col" style="gap:3px;flex:1"><b style="font-size:14px;line-height:1.35">Подключить Plus ${y?'на год':'на месяц'} вместе с ${S.issue?'выпуском':'пополнением'}</b><span class="mu" style="font-size:12px;line-height:1.4">Курс Plus сразу на это ${S.issue?'пополнение':'пополнение'} · итого ${total}</span></span></button>
+ <button class="cta" style="height:52px;font-size:15px;flex-shrink:0" onclick="hap();S.rateFlash=Date.now();set({plusUp:false})">${on?'Готово · к оплате '+q.payStr:'Продолжить без Plus'}</button></div></div>`;
 }
 function paySheet(){
  const P=S.pay;if(!P)return'';
@@ -361,7 +408,7 @@ function paySheet(){
   <button class="cta" style="height:52px;font-size:15px" onclick="S.pay.expired=false;S.pay.t0=Date.now();render()">Выставить новый счёт</button>`;
  }else{
   const q=P.kind==='reissue'?null:quote(),issue=P.kind==='issue';
-  const what=(P.kind==='reissue'?'Перевыпуск: '+c.n:issue?'Выпуск Digital Card + пополнение '+d2(q.usd):'Пополнение: '+c.n)+(q&&q.pm?' + Plus на 1 месяц':'');
+  const what=(P.kind==='reissue'?'Перевыпуск: '+c.n:issue?'Выпуск Digital Card + пополнение '+d2(q.usd):'Пополнение: '+c.n)+(q&&q.pm?' + Plus '+plusTermTxt():'');
   if(!u){
    const rows=[['Что оплачиваем',what],['Сумма',q?q.payStr:'[сумма] ₽']].concat(q?[['Курс',q.rateStr],['На карту',d2(q.usd)]]:[]).concat([['Получатель','[получатель]']]);
    body=`<div class="row between"><span class="u" style="font-weight:600;font-size:18px">Счёт на оплату</span><span class="chip" style="height:26px;background:var(--abg);color:var(--soft)">СБП</span></div>
@@ -393,7 +440,7 @@ V.onboarding=()=>`<div class="ob col" style="min-height:100vh;position:relative;
 V.home=()=>{
  const mine=S.mine.map(i=>({...CARDS[i],i}));
  const head=`<div class="row between"><div class="row" style="gap:10px"><div class="u" style="width:34px;height:34px;border-radius:11px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff">${M}</div><span style="font-weight:800;font-size:16px;white-space:nowrap">${BRAND.name}</span>${planChip()}</div>${mine.length?curToggle():''}</div>`;
- if(!mine.length)return head+emptyCard()+svcStrip()+`<div class="box list">${[['Digital Card','Онлайн, Apple Pay и Google Pay · бесплатно при пополнении от $'+CFG.minUsd,0],['Physical Card','Пластик · скоро, пока нет в наличии',1]].map(r=>`<button class="li" style="width:100%;text-align:left" onclick="go('store',{st:${r[2]}})"><span class="col" style="gap:2px"><b style="font-size:15px">${r[0]}</b><span class="mu" style="font-size:12px">${r[1]}</span></span><span class="mu">${sv(I.right,18,2)}</span></button>`).join('')}</div>`;
+ if(!mine.length)return head+emptyCard()+promo()+valueBlock();
  const usd=S.cur==='usd',tot=mine.reduce((a,c)=>a+c.usd,0);
  const money=v=>usd?fd(v):fr(v*R);
  const all=[];mine.forEach(c=>c.tx.forEach(t=>all.push({...t,ci:c.i,cn:c.short})));
@@ -412,7 +459,7 @@ V.home=()=>{
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="cta" style="height:52px;font-size:15px;gap:8px" onclick="go('topup',{tcard:0,issue:false})">${sv(I.plus,20,2.2)}Пополнить карту</button><button class="btn2" style="height:52px;font-size:15px;gap:8px" onclick="go('card',{card:0})">${sv(I.card,20)}Моя карта</button></div>
  ${lowBalance()}
  ${savingsLine()}
- ${svcStrip()}
+ ${promo()}
  <div class="col" style="gap:2px"><div class="row between" style="padding-bottom:8px"><span class="h2">Операции</span><button style="font-size:14px;font-weight:800;color:var(--soft)" onclick="go('history')">Все</button></div>
   ${mine.length>1?`<div class="hs" style="margin-bottom:6px"><button class="pill ${S.hcard<0?'on':''}" onclick="hap();set({hcard:-1})">Все карты</button>${mine.map(c=>`<button class="pill ${S.hcard===c.i?'on':''}" onclick="hap();set({hcard:${c.i}})">${c.short} •• ${c.last}</button>`).join('')}</div>`:''}
   ${list.length?'':'<div style="padding:18px 0;text-align:center;font-size:14px;color:#8E909A">Операций пока нет — пополните карту</div>'}${list.map(t=>txRow({...t,s:t.cn+' · '+t.s},t.r?`go('receipt',{rtype:'${t.r}',tcard:${t.ci},rm:'${t.u?'usdt':'sbp'}'})`:'')).join('')}
@@ -485,25 +532,34 @@ V.store=()=>{
  return `${backBar('Выберите карту')}
  <div aria-hidden="true" style="position:absolute;left:50%;top:60px;width:380px;height:300px;margin-left:-190px;border-radius:190px;background:${c.glow};filter:blur(70px);transition:background .6s;pointer-events:none"></div>
  <div id="stage" style="position:relative;height:250px;display:flex;align-items:center;justify-content:center;perspective:1100px;touch-action:pan-y;user-select:none;-webkit-user-select:none">
-  <div id="scard" class="cardf" style="width:300px;height:190px;border-radius:20px;background:${c.bg};color:${c.fg};box-shadow:0 26px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);transform:rotateY(${S.spinShown}deg)">
+  <div id="scard" class="scard3d" style="transform:rotateY(${S.spinShown}deg)"><div class="fc cardf" style="background:${c.bg};color:${c.fg};box-shadow:0 26px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)">
    <div class="wm" style="right:-24px;bottom:-64px;font-size:240px;color:${c.wm}">${M[0]}</div>
    <div style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,${c.sheen}) 48%,rgba(255,255,255,0) 62%)"></div>
    <div class="row" style="position:absolute;left:18px;top:18px;gap:8px"><div class="u" style="width:28px;height:28px;border-radius:8px;background:${c.logoBg};color:${c.logoFg};font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${M}</div><span style="font-weight:800;font-size:14px">${BRAND.name}</span></div>
-   <span style="position:absolute;right:18px;top:22px;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.85">${c.tag}</span>
+   ${c.nfc?wallets('right:14px;top:14px'):`<span style="position:absolute;right:18px;top:22px;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.85">${c.tag}</span>`}
    <div class="chipg" style="left:18px;top:78px;width:38px;height:28px"></div>
    ${c.nfc?`<span style="position:absolute;left:66px;top:81px;opacity:.8">${sv(I.nfc,22,2)}</span>`:''}
 
    ${phys?`<span style="position:absolute;right:16px;top:74px;height:28px;padding:0 11px;border-radius:14px;background:#16171B;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center">Скоро</span>`:''}
    ${own?`<div class="pwin"><i>${sv(I.check,12,3.4)}</i><span style="flex:1">Ваша карта</span><span class="mono" style="letter-spacing:1px;opacity:.9">•• ${CARDS[S.st].last}</span></div>`
    :`<span class="mono" style="position:absolute;left:18px;bottom:20px;font-size:14px;font-weight:700;letter-spacing:2px">•••• •••• •••• ••••</span>
-   ${c.nfc?wallets('right:14px;bottom:14px'):`<span style="position:absolute;right:18px;bottom:18px;font-size:13px;font-weight:800">USD</span>`}`}
-  </div></div>
+   <span style="position:absolute;right:18px;bottom:18px;font-size:13px;font-weight:800">USD</span>`}
+  </div>
+  <div class="fc bk" style="background:${c.bg};color:${c.fg};box-shadow:0 26px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)">
+   <div style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,${c.sheen}) 48%,rgba(255,255,255,0) 62%)"></div>
+   <div style="position:absolute;left:0;right:0;top:20px;height:38px;background:linear-gradient(180deg,#0B0B0E,#18181D 60%,#0B0B0E)"></div>
+   <div style="position:absolute;left:18px;right:76px;top:74px;height:30px;border-radius:5px;background:repeating-linear-gradient(135deg,#EEEEF3 0 6px,#DCDCE4 6px 12px)"></div>
+   <div class="mono" style="position:absolute;right:18px;top:74px;width:50px;height:30px;border-radius:5px;background:#fff;color:#111;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:1px">•••</div>
+   <span style="position:absolute;right:20px;top:108px;font-size:9px;font-weight:800;letter-spacing:1px;opacity:.75">CVV</span>
+   <span class="mono" style="position:absolute;left:18px;top:116px;font-size:13px;font-weight:700;letter-spacing:2px;opacity:.92">•••• •••• •••• ${own?CARDS[S.st].last:'••••'}</span>
+   <span style="position:absolute;left:18px;right:18px;bottom:14px;font-size:8.5px;line-height:1.4;opacity:.6">${BRAND.name} · ${c.tag||'DIGITAL'}. Для онлайн-покупок, подписок, Apple Pay и Google Pay. Реквизиты — в приложении, поддержка — в Telegram-боте.</span>
+  </div></div></div>
  <div class="row between" style="position:relative;margin-top:-10px">
   <button aria-label="Предыдущая карта" onclick="spin(-1)" style="width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center">${sv(I.back,18,2)}</button>
   <div class="row" style="gap:6px;padding:4px;border-radius:16px;background:rgba(255,255,255,.06)">${STORE.map((x,k)=>`<button onclick="spinTo(${k})" style="height:32px;padding:0 14px;border-radius:12px;font-size:13px;font-weight:800;${k===S.st?'background:var(--tx);color:var(--bg)':'color:var(--mu)'}">${x.n}${S.mine.includes(k)?' ✓':''}</button>`).join('')}</div>
   <button aria-label="Следующая карта" onclick="spin(1)" style="width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center">${sv(I.right,18,2)}</button>
  </div>
- <span style="font-size:12px;color:#8E909A;text-align:center;margin-top:-6px">Свайпни карту — она повернётся</span>
+ <span style="font-size:12px;color:#8E909A;text-align:center;margin-top:-6px">Покрути карту пальцем — сзади реквизиты</span>
  <div class="col" style="gap:14px;animation:in .45s ease">
   <div class="row between" style="align-items:flex-end;gap:12px"><div class="col" style="gap:4px"><span class="u" style="font-weight:600;font-size:22px">${c.title}</span><span class="mu" style="font-size:14px">${c.sub}</span></div><div class="col" style="align-items:flex-end;gap:2px;flex-shrink:0"><span class="mu" style="font-size:12px">Выпуск</span><span class="u" style="font-weight:600;font-size:${phys?16:26}px;color:var(--soft)">${phys?'скоро':'$0'}</span></div></div>
   ${phys?`<div class="note">${sv(I.info,18)}<span>Физической карты пока нет в наличии. Оставьте заявку — напишем в бот, как только она появится.</span></div>`
@@ -526,26 +582,32 @@ const TOP=()=>{const first=S.issue;if(S.m==='usdt')return{key:'usdT',step:5,min:
  if(S.inCur==='usd')return{key:'usdR',step:5,min:first?CFG.minUsd:Math.ceil(usdFromRub(CFG.minRubTopup,curM())),max:3000,presets:[25,50,100,250],usd:1};
  const mn=first?minRub():CFG.minRubTopup;return{key:'rub',step:100,min:mn,max:250000,presets:first?[mn,5000,10000,25000]:[2500,5000,10000,25000]}};
 function quote(){const m=curM(),c=curU();
- const pm=S.plusAdd&&!S.plus?CFG.plusUsd:0;
+ const pm=S.plusAdd&&!S.plus?plusPrice():0;
  if(S.m==='usdt'){const usd=S.usdT,send=usdtFor(usd+pm,c);return{usdt:1,usd,send,pm,pmStr:pm?ut(usdtFor(pm,c)):'',payStr:ut(send),feeStr:pctT(c)+' · '+ut(send-usd-pm),rateStr:'',saveU:saveUsdtOf(usd),saveR:0,plusSend:usdtFor(usd+CFG.plusUsd,CFG.uPlus),baseSend:usdtFor(usd,CFG.uBase)}}
  const usd=S.inCur==='usd'?S.usdR:usdFromRub(S.rub,pm?CFG.mBase:m),pay=pm?Math.round(rubFor(Math.floor(usd*100)/100,m)):S.inCur==='usd'?Math.round(rubFor(S.usdR,m)):S.rub;
  const pmR=pm?Math.round(rubFor(pm,m)):0;const usd2=Math.floor(usd*100)/100;
  return{usdt:0,usd:usd2,pay:pay+pmR,pm,pmStr:pm?fr(pmR):'',payStr:fr(pay+pmR),rateStr:rateTxt(m),feeStr:'',saveR:saveRubOf(usd),saveU:0,plusPay:Math.round(rubFor(usd2+CFG.plusUsd,CFG.mPlus)),basePay:Math.round(rubFor(usd2,CFG.mBase))}}
+function editAmt(){const c=TOP(),el=document.getElementById('amt');if(!el||el.tagName==='INPUT')return;hap();
+ const inp=document.createElement('input');inp.id='amt';inp.type='text';inp.inputMode=c.usd?'decimal':'numeric';inp.value=String(S[c.key]);inp.setAttribute('aria-label','Сумма');
+ inp.style.cssText='width:240px;text-align:center;background:transparent;border:0;border-bottom:2px solid var(--accent);color:var(--tx);outline:none;font:600 44px/1.1 inherit;font-family:inherit;letter-spacing:-1.5px';
+ el.replaceWith(inp);inp.focus();inp.select();
+ const done=()=>{if(done.d)return;done.d=1;const v=parseFloat(String(inp.value).replace(/\s/g,'').replace(',','.'));if(isFinite(v)&&v>0){if(v<c.min)toast('Минимум '+(c.usd?'$'+sp(c.min):sp(c.min)+' ₽'));if(v>c.max)toast('Максимум '+(c.usd?'$'+sp(c.max):sp(c.max)+' ₽'));S[c.key]=Math.max(c.min,Math.min(c.max,c.usd?Math.round(v*100)/100:Math.round(v)))}render()};
+ inp.addEventListener('blur',done);inp.addEventListener('keydown',e=>{if(e.key==='Enter')inp.blur()})}
 function setAmt(v){const c=TOP();S[c.key]=Math.max(c.min,Math.min(c.max,c.usd?Math.round(v):Math.round(v/c.step)*c.step));updRuler()}
-function amtLabel(){const c=TOP(),a=S[c.key];return c.usd?'$'+sp(a):sp(a)+' ₽'}
+function amtLabel(){const c=TOP(),a=S[c.key];return c.usd?'$'+(a%1?dec(a):sp(a)):sp(a)+' ₽'}
 function presetLabel(v){return TOP().usd?'$'+v:(v%1000?dec(v/1000,1).replace(',0',''):v/1000)+'K ₽'}
 function calcBox(){const q=quote(),first=S.issue,pl=S.plus;
- const rows=q.usdt?[['Сеть',NETS[S.net].name+' · '+NETS[S.net].chain],['Комиссия сервиса',q.feeStr],['Отправьте',q.payStr]]:[['Оплата','Счёт по СБП'],['Курс',q.rateStr],['К оплате',q.payStr]];
- return rows.map(r=>`<div class="li"><span class="mu">${r[0]}</span><b style="text-align:right">${r[1]}</b></div>`).join('')
+ const rows=q.usdt?[['Сеть',NETS[S.net].name+' · '+NETS[S.net].chain],['Комиссия сервиса',q.feeStr],['Отправьте',q.payStr]]:[['Оплата','Счёт по СБП'],['Курс',S.plusAdd&&!pl?`<span class="mu" style="text-decoration:line-through;font-weight:600">${dec(rateOf(CFG.mBase))}</span> → ${q.rateStr}`:q.rateStr],['К оплате',q.payStr]];
+ const fl=S.rateFlash&&Date.now()-S.rateFlash<1500;return rows.map(r=>`<div class="li ${fl&&r[0]!=='Оплата'&&r[0]!=='Сеть'?'flash':''}"><span class="mu">${r[0]}</span><b style="text-align:right">${r[1]}</b></div>`).join('')
   +(pl?`<div class="li"><span class="mu">Тариф</span><b><span class="pchip on holo" style="height:22px;font-size:11px">PLUS</span></b></div><div class="li"><span class="mu">Экономия Plus</span><b style="color:var(--ok)">${q.usdt?ut(q.saveU):fr(q.saveR)}</b></div>`:'')
-  +(S.plusAdd&&!pl?`<button class="li pring" style="width:100%;text-align:left;border-radius:12px;margin:6px 0;padding:10px 12px;background:#1A1730" onclick="hap();set({plusUp:true})"><span class="row" style="gap:8px"><span class="pchip on holo" style="height:22px;font-size:11px">PLUS</span><span class="mu" style="font-size:13px">1 месяц · $${CFG.plusUsd}</span></span><b>${q.pmStr}</b></button>`:'')
+  +(S.plusAdd&&!pl?`<button class="li pring" style="width:100%;text-align:left;border-radius:12px;margin:6px 0;padding:10px 12px;background:#1A1730" onclick="hap();set({plusUp:true})"><span class="row" style="gap:8px"><span class="pchip on holo" style="height:22px;font-size:11px">PLUS</span><span class="mu" style="font-size:13px">${S.plusTerm==='y'?'год':'1 месяц'} · $${plusPrice()}</span></span><b>${q.pmStr}</b></button>`:'')
   +`<div class="li"><b style="font-size:15px">${first?'На карту, она бесплатно':'Зачислим на карту'}</b><span class="u" style="font-weight:600;color:var(--ok)">${q.usdt?'':'≈ '}${d2(q.usd)}</span></div>`
 }
 function plusHint(){const q=quote(),first=S.issue,pl=S.plus;let hint='';
  if(!pl&&!S.plusAdd)hint=q.usdt?{t:`С Plus выгоднее на ${ut(q.saveU)}`,s:`Plus $${CFG.plusUsd}/мес · комиссия ${pctT(CFG.uBase)} → ${pctT(CFG.uPlus)}`}:{t:`С Plus выгоднее на ${fr(q.saveR)}`,s:`Plus $${CFG.plusUsd}/мес · курс ${dec(rateOf(CFG.mBase))} → ${dec(rateOf(CFG.mPlus))} ₽`};
  return (hint?`<button class="pring row" style="width:100%;text-align:left;gap:12px;margin:0 0 10px;padding:12px 12px;border-radius:14px;background:linear-gradient(100deg,#221B45,#15161B 70%)" onclick="hap();set({plusUp:true})"><span class="pchip on holo" style="height:24px;font-size:11px;flex-shrink:0">PLUS</span><span class="col" style="gap:2px;flex:1"><b style="font-size:14px;color:#fff;line-height:1.3">${hint.t}</b><span style="font-size:12px;color:#C9CBD3;line-height:1.35">${hint.s}</span></span><span style="width:28px;height:28px;flex-shrink:0;border-radius:14px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center">${sv(I.right,14,2.6)}</span></button>`:'')}
 function ctaTxt(){const q=quote();return (S.issue?(q.usdt?'Получить адрес · ':'Выпустить карту · '):(q.usdt?'Получить адрес · ':'Выставить счёт · '))+q.payStr}
-function updRuler(){const c=TOP(),a=S[c.key];const off=Math.round(-(a/c.step)*12)%60;const el=document.getElementById('ticks');if(!el)return;el.style.backgroundPosition=`${off}px 0, ${off}px 8px`;document.getElementById('amt').textContent=amtLabel();document.getElementById('lo').textContent=(c.usd?'$':'')+sp(Math.max(c.min,a-c.step*12));document.getElementById('hi').textContent=(c.usd?'$':'')+sp(Math.min(c.max,a+c.step*12));const cb=document.getElementById('calc');if(cb)cb.innerHTML=calcBox();const ct=document.getElementById('ctaTxt');if(ct)ct.textContent=ctaTxt();const ph=document.getElementById('phint');if(ph)ph.innerHTML=plusHint();document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('on',+b.dataset.preset===a))}
+function updRuler(){const c=TOP(),a=S[c.key];const off=Math.round(-(a/c.step)*12)%60;const el=document.getElementById('ticks');if(!el)return;el.style.backgroundPosition=`${off}px 0, ${off}px 8px`;{const am=document.getElementById('amt');if(am&&am.tagName!=='INPUT')am.textContent=amtLabel()}document.getElementById('lo').textContent=(c.usd?'$':'')+sp(Math.max(c.min,a-c.step*12));document.getElementById('hi').textContent=(c.usd?'$':'')+sp(Math.min(c.max,a+c.step*12));const cb=document.getElementById('calc');if(cb)cb.innerHTML=calcBox();const ct=document.getElementById('ctaTxt');if(ct)ct.textContent=ctaTxt();const ph=document.getElementById('phint');if(ph)ph.innerHTML=plusHint();document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('on',+b.dataset.preset===a))}
 V.topup=()=>{
  const first=S.issue||!S.mine.length;if(first&&!S.issueInit){S.rub=minRub();S.usdR=CFG.minUsd;S.usdT=CFG.minUsd;S.issueInit=true}if(!first)S.issueInit=false;S.issue=first;
  if(!first&&!S.mine.includes(S.tcard))S.tcard=S.mine[0];
@@ -556,7 +618,7 @@ V.topup=()=>{
  :`<div class="col" style="gap:8px"><span class="mu" style="font-size:13px;font-weight:800">На какую карту</span><div class="hs">${S.mine.map(k=>`<button class="pill ${k===S.tcard?'on':''}" style="height:40px" onclick="hap();set({tcard:${k}})">${CARDS[k].short} •• ${CARDS[k].last} · ${CARDS[k].bal}</button>`).join('')}</div></div>`}
  <div class="seg"><button class="${rub?'on':''}" onclick="hap();set({m:'rub'})">Рубли · СБП</button><button class="${rub?'':'on'}" onclick="hap();set({m:'usdt'})">USDT</button></div>
  ${rub?'':`<div class="col" style="gap:8px"><span class="mu" style="font-size:13px;font-weight:800">Сеть перевода</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${NETS.map((n,k)=>`<button class="row" style="gap:10px;padding:10px 12px;border-radius:14px;text-align:left;border:1.5px solid ${k===S.net?A:'transparent'};background:${k===S.net?A+'1F':'var(--s1)'}" onclick="hap();set({net:${k}})"><span style="width:32px;height:32px;border-radius:10px;background:${n.ibg};color:${n.ifg};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0">${n.m}</span><span class="col" style="gap:1px"><span style="font-size:14px;font-weight:800">${n.name}</span><span class="mu" style="font-size:11px">${n.chain}</span></span></button>`).join('')}</div></div>`}
- <div class="col" style="align-items:center;gap:6px;padding-top:6px"><div class="row" style="gap:8px;align-items:center"><span class="mu" style="font-size:13px">${c.usd?'Сколько зачислить на карту':(S.plusAdd&&!S.plus?'Пополнение по обычному курсу':'Сколько платите')}</span>${rub?`<div class="row" style="gap:2px;padding:2px;border-radius:10px;background:var(--s1)">${[['rub','₽'],['usd','$']].map(([k,l])=>`<button style="width:30px;height:22px;border-radius:8px;font-weight:800;font-size:12px;${S.inCur===k?'background:var(--tx);color:var(--bg)':'color:var(--mu)'}" onclick="hap();set({inCur:'${k}'})">${l}</button>`).join('')}</div>`:''}</div><span id="amt" class="u" style="font-weight:600;font-size:48px;letter-spacing:-1.5px;line-height:1">${amtLabel()}</span><span class="mu" style="font-size:13px">${first?`Минимум $${CFG.minUsd} на карту${rub?' · '+fr(minRub()):' · '+ut(usdtFor(CFG.minUsd,curU()))}`:rub?'Счёт по СБП со своего счёта':'Сеть '+net.name+' · '+net.chain}</span></div>
+ <div class="col" style="align-items:center;gap:6px;padding-top:6px"><div class="row" style="gap:8px;align-items:center"><span class="mu" style="font-size:13px">${c.usd?'Сколько зачислить на карту':(S.plusAdd&&!S.plus?'Пополнение по обычному курсу':'Сколько платите')}</span>${rub?`<div class="row" style="gap:2px;padding:2px;border-radius:10px;background:var(--s1)">${[['rub','₽'],['usd','$']].map(([k,l])=>`<button style="width:30px;height:22px;border-radius:8px;font-weight:800;font-size:12px;${S.inCur===k?'background:var(--tx);color:var(--bg)':'color:var(--mu)'}" onclick="hap();set({inCur:'${k}'})">${l}</button>`).join('')}</div>`:''}</div><span id="amt" class="u ed" role="button" tabindex="0" aria-label="Ввести сумму вручную" onclick="editAmt()" style="font-weight:600;font-size:48px;letter-spacing:-1.5px;line-height:1">${amtLabel()}</span><span class="mu" style="font-size:13px">${first?`Минимум $${CFG.minUsd} на карту${rub?' · '+fr(minRub()):' · '+ut(usdtFor(CFG.minUsd,curU()))}`:rub?'Счёт по СБП со своего счёта':'Сеть '+net.name+' · '+net.chain}</span></div>
  <div class="row" style="gap:10px">
   <button aria-label="Меньше" onclick="hap();setAmt(S[TOP().key]-TOP().step)" style="width:44px;height:44px;border-radius:22px;background:var(--s1);flex-shrink:0;display:flex;align-items:center;justify-content:center">${sv(I.minus,18,2.4)}</button>
   <div id="ruler" role="slider" aria-label="Сумма" tabindex="0" style="position:relative;flex:1;height:82px;border-radius:18px;background:#15161B;overflow:hidden;touch-action:none;cursor:ew-resize;user-select:none">
@@ -701,7 +763,12 @@ V.plus=()=>{
  const presets=[10000,25000,50000,100000];if(hist&&!presets.includes(hist))presets.splice(1,0,hist);
  const baseM=usd*CFG.cb*CFG.mBase,plusM=usd*CFG.cb*CFG.mPlus;
  const perks=[['₽','Выгодный курс','Рубли: был '+dec(rateOf(CFG.mBase))+' ₽ → станет '+dec(rateOf(CFG.mPlus))+' ₽ за $1 · USDT: комиссия была '+pctT(CFG.uBase)+' → станет '+pctT(CFG.uPlus),'есть'],['St','Пополнения со скидкой','Steam и другие пополнения — на 50% меньше комиссия','есть'],['eS','eSIM на 50% выгоднее','Мобильный интернет в поездках дешевле в 2 раза','есть']];
- const manage=S.plus?`<div class="col" style="gap:0;border-radius:20px;background:var(--s1);padding:4px 16px">
+ const credLeft=S.plusPaid==='m'&&S.plusPaidAt?Math.max(0,CFG.yearCreditDays*86400000-(Date.now()-S.plusPaidAt)):0,cred=credLeft>0?CFG.plusUsd:0;
+ const yearUp=S.plus&&S.plusPaid!=='y'?`<div class="col pring" style="gap:8px;padding:16px;border-radius:20px;background:linear-gradient(120deg,#1E1838,#15161B 75%)">
+   <div class="row between"><b style="font-size:16px">Plus на год — $${CFG.plusYear}</b><span class="chip" style="height:22px;font-size:11px;background:#1B3A2B;color:var(--ok)">−${Math.round((1-CFG.plusYear/(CFG.plusUsd*12))*100)}%</span></div>
+   <span class="mu" style="font-size:13px;line-height:1.45">Вместо $${CFG.plusUsd*12} за 12 месяцев.${cred?` Ваши $${CFG.plusUsd} за этот месяц засчитаем — доплата $${CFG.plusYear-cred}. Предложение действует ещё ${Math.ceil(credLeft/86400000)} дн.`:''}</span>
+   <button class="cta" style="height:46px;font-size:14px;border-radius:13px" onclick="ok();S.plusPaid='y';S.plusPaidAt=Date.now();S.plusCancel=false;toast('Plus на год подключён — демо');render()">${cred?`Перейти на год · доплатить $${CFG.plusYear-cred}`:`Купить год · $${CFG.plusYear}`}</button></div>`:'';
+ const manage=S.plus?yearUp+`<div class="col" style="gap:0;border-radius:20px;background:var(--s1);padding:4px 16px">
    <div class="li"><span class="mu">Статус</span><b style="color:${S.plusCancel?'#F5C84B':'var(--ok)'}">${S.plusCancel?'Закончится '+nextCharge():'Активен'}</b></div>
    <div class="li"><span class="mu">${S.plusCancel?'Автопродление':'Следующее списание'}</span><b>${S.plusCancel?'выключено':nextCharge()+' · $'+CFG.plusUsd}</b></div>
    <div class="li"><span class="mu">Списания</span><b>${S.plusSince} · $${CFG.plusUsd} · оплачено</b></div>
@@ -728,7 +795,7 @@ V.plus=()=>{
  <div class="box list">${perks.map(k=>`<div class="li" style="justify-content:flex-start;gap:12px;${k[3]==='есть'?'':'opacity:.6'}"><span style="width:36px;height:36px;flex-shrink:0;border-radius:11px;background:var(--abg);color:var(--soft);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">${k[0]}</span><span class="col" style="gap:2px;flex:1"><b style="font-size:14px">${k[1]}</b><span class="mu" style="font-size:12px;line-height:1.4">${k[2]}</span></span><span class="chip" style="height:22px;font-size:10px;${k[3]==='есть'?'background:#1B3A2B;color:var(--ok)':'background:var(--s3);color:#9EA1AB'}">${k[3]}</span></div>`).join('')}</div>
  ${S.plus?shelf():''}
  <span style="font-size:11px;color:#6E717C;text-align:center">Курсы в драфте — пример. Ставки и цена Plus настраиваются в админке.</span>
- <div class="bottom">${S.plus?`<button class="btn2" style="height:50px" onclick="dropPlus()">Отключить Plus · демо</button>`:`<button class="cta" onclick="connectPlus()">Подключить Plus · $${CFG.plusUsd} ≈ ${fr(pr)} / мес</button><span class="mu" style="font-size:11px;text-align:center;margin-top:6px;display:block">Драфт: подключается без оплаты · автопродление, отменить можно в любой момент</span>`}</div>`;
+ <div class="bottom">${S.plus?`<button class="btn2" style="height:50px" onclick="dropPlus()">Отключить Plus · демо</button>`:`<div class="row" style="gap:8px;margin-bottom:10px">${[['m','Месяц','$'+CFG.plusUsd],['y','Год · −'+Math.round((1-CFG.plusYear/(CFG.plusUsd*12))*100)+'%','$'+CFG.plusYear]].map(t=>`<button class="pterm ${(S.plusTerm||'m')===t[0]?'pring':''}" style="padding:9px 12px;${(S.plusTerm||'m')===t[0]?'background:#1A1730':''}" onclick="hap();set({plusTerm:'${t[0]}'})"><span class="mu" style="font-size:12px;font-weight:700">${t[1]}</span><span class="u" style="font-weight:600;font-size:18px">${t[2]}</span></button>`).join('')}</div><button class="cta" onclick="connectPlus()">${S.plusTerm==='y'?`Подключить Plus на год · $${CFG.plusYear}`:`Подключить Plus · $${CFG.plusUsd} ≈ ${fr(pr)} / мес`}</button><span class="mu" style="font-size:11px;text-align:center;margin-top:6px;display:block">Драфт: подключается без оплаты · автопродление, отменить можно в любой момент</span>`}</div>`;
 };
 V.tariffs=()=>`${backBar('Тарифы и условия')}
  <div class="box list"><div class="li"><b>Тариф</b><span class="row" style="gap:18px"><b style="width:86px;text-align:right">Базовый</b><b style="width:86px;text-align:right">Plus</b></span></div>
@@ -818,6 +885,7 @@ function render(){
  if(tg){sub?tg.BackButton.show():tg.BackButton.hide()}
  if(s==='topup'&&document.getElementById('ruler')){updRuler();bindRuler()}
  if(s==='store')bindStage();
+ if(document.getElementById('promo'))bindPromo();
  if(s==='home')bindCar();
  if(s==='card')bindCCar();
  if(s==='onboarding')startIntro();
@@ -845,12 +913,21 @@ function bindRuler(){const el=document.getElementById('ruler');if(!el)return;let
  el.addEventListener('pointerdown',e=>{d={x:e.clientX,v:S[TOP().key]};try{el.setPointerCapture(e.pointerId)}catch(_){}});
  el.addEventListener('pointermove',e=>{if(!d)return;const c=TOP();const nv=Math.max(c.min,Math.min(c.max,Math.round((d.v-((e.clientX-d.x)/12)*c.step)/c.step)*c.step));if(nv!==S[c.key]){S[c.key]=nv;updRuler();try{tg&&tg.HapticFeedback.selectionChanged()}catch(_){}}});
  const end=()=>{d=null};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
-function bindStage(){const st=document.getElementById('stage'),cd=document.getElementById('scard');if(!st||!cd)return;let sx=null,busy=false;
- st.addEventListener('pointerdown',e=>{sx=e.clientX});
- st.addEventListener('pointermove',e=>{if(busy||e.pointerType==='touch'&&sx===null)return;const r=st.getBoundingClientRect();const px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;cd.style.transition='transform .15s ease-out';cd.style.transform=`rotateY(${S.spin+Math.round(px*30)}deg) rotateX(${Math.round(-py*20)}deg)`});
- const up=e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>40){busy=true;spin(dx<0?1:-1)}};
- st.addEventListener('pointerup',up);st.addEventListener('pointercancel',()=>{sx=null});
- st.addEventListener('pointerleave',()=>{sx=null;cd.style.transform=`rotateY(${S.spin}deg)`})}
+function bindStage(){const st=document.getElementById('stage'),cd=document.getElementById('scard');if(!st||!cd)return;
+ let sx=null,sy=0,base=0,ang=0,lx=0,lt=0,v=0,drag=false;
+ const put=(a,x)=>{cd.style.transform=`rotateY(${a}deg) rotateX(${x}deg)`};
+ st.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;base=S.spin;ang=base;lx=e.clientX;lt=performance.now();v=0;drag=false});
+ st.addEventListener('pointermove',e=>{
+  if(sx===null){if(e.pointerType!=='touch'){const r=st.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;cd.style.transition='transform .2s ease-out';put(S.spin+px*24,-py*16)}return}
+  const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(!drag){if(Math.abs(dx)>6&&Math.abs(dx)>Math.abs(dy)){drag=true;cd.style.transition='none';try{st.setPointerCapture(e.pointerId)}catch(_){}}else return}
+  const now=performance.now();v=(e.clientX-lx)/Math.max(1,now-lt);lx=e.clientX;lt=now;
+  ang=base+dx*.8;put(ang,Math.max(-14,Math.min(14,-dy*.1)))});
+ const end=()=>{if(sx===null)return;sx=null;if(!drag)return;drag=false;
+  const target=Math.round((ang+Math.max(-3,Math.min(3,v))*240)/180)*180;cd.style.transition='transform 1s cubic-bezier(.2,.8,.2,1)';put(target,0);
+  if(Math.round(target/180)%2!==Math.round(S.spin/180)%2)hap();S.spin=target;S.spinShown=target};
+ st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
+ st.addEventListener('pointerleave',()=>{if(sx===null){cd.style.transition='transform .4s ease';put(S.spin,0)}})}
 if(S.screen==='boot'){gate(()=>{S.stack=[];go('home')})}else render();
 </script>
 </body>
