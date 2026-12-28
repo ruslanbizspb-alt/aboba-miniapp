@@ -194,7 +194,7 @@ const wmMark=()=>BRAND.logo?`<svg viewBox="20 22 68 56" style="display:block;wid
 
 /* ---------- Telegram ---------- */
 const user=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{first_name:'Гость',username:'guest',id:0};
-if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#0E0F13');tg.setBackgroundColor('#0E0F13');tg.setBottomBarColor&&tg.setBottomBarColor('#121318')}catch(e){}tg.BackButton.onClick(()=>back())}
+if(tg){tg.ready();tg.expand();/* потянули экран вниз — листаем, а не сворачиваем приложение */try{tg.isVersionAtLeast('7.7')&&tg.disableVerticalSwipes()}catch(e){}try{tg.setHeaderColor('#0E0F13');tg.setBackgroundColor('#0E0F13');tg.setBottomBarColor&&tg.setBottomBarColor('#121318')}catch(e){}tg.BackButton.onClick(()=>back())}
 const hap=(t='light')=>{try{tg&&tg.HapticFeedback.impactOccurred(t)}catch(e){}};
 const ok=()=>{try{tg&&tg.HapticFeedback.notificationOccurred('success')}catch(e){}};
 /* ?mode=app — полная версия (бот @octpay_app_bot): данные копятся как у реального пользователя, без демо-переключателей. Без параметра — драфт для дизайна (@OCTproBot). */
